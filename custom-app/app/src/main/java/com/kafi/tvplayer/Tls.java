@@ -3,6 +3,7 @@ package com.kafi.tvplayer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,7 +67,7 @@ public class Tls {
         if (trust == null) {
             try {
                 TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-                tmf.init((javax.net.ssl.KeyStore) null);
+                tmf.init((KeyStore) null);
                 for (TrustManager tm : tmf.getTrustManagers()) {
                     if (tm instanceof X509TrustManager) {
                         trust = (X509TrustManager) tm;
