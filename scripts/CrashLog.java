@@ -1,6 +1,7 @@
 package tvz;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -27,6 +28,7 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
         ctx = c;
         Thread.setDefaultUncaughtExceptionHandler(new CrashLog());
         mark("install:done sdk=" + android.os.Build.VERSION.SDK_INT + " model=" + android.os.Build.MODEL);
+        showPrevTrace();
     }
 
     public static void mark(String s) {
@@ -43,6 +45,26 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
             }
         } catch (Throwable ignored) {}
         try { writeText(new File("/sdcard/Android/data/com.ottplay.ottplay/files/tvz_trace.log"), line); } catch (Throwable ignored) {}
+    }
+
+    private static void showPrevTrace() {
+        String content = "";
+        try {
+            File f = new File("/sdcard/tvz_trace.log");
+            if (f.exists()) {
+                int len = (int) Math.min(f.length(), 8192);
+                byte[] b = new byte[len];
+                FileInputStream in = new FileInputStream(f);
+                int n = in.read(b);
+                in.close();
+                content = new String(b, 0, Math.max(n, 0), "UTF-8");
+                if (content.length() > 2500) content = content.substring(content.length() - 2500);
+            }
+        } catch (Throwable ignored) {}
+        String msg = "TVZ STARTUP OK - screenshot this\n\n--- LAST RUN TRACE ---\n"
+                + (content.length() == 0 ? "(no trace file)" : content);
+        showOverlayText(msg);
+        try { Thread.sleep(10000); } catch (Throwable ignored) {}
     }
 
     private static String buildText(Thread t, Throwable e) {
@@ -81,14 +103,14 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
         } catch (Throwable ignored) {}
     }
 
-    private static void showOverlay(final String text) {
+    private static void showOverlayText(final String text) {
         final String msg = text.length() > 3000 ? text.substring(0, 3000) : text;
         Runnable r = new Runnable() {
             public void run() {
                 try {
                     if (ctx == null) return;
                     TextView tv = new TextView(ctx);
-                    tv.setText("TELEVIZO CRASH - screenshot this\n\n" + msg);
+                    tv.setText(msg);
                     tv.setTextSize(11);
                     tv.setTextColor(0xFFFFFFFF);
                     tv.setBackgroundColor(0xE6000000);
@@ -121,7 +143,7 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
         mark("UNCAUGHT thread=" + t.getName() + " " + e);
         writeAll(text);
         if (first) {
-            showOverlay(text);
+            showOverlayText("TELEVIZO CRASH - screenshot this\n\n" + text);
             try { Thread.sleep(60000); } catch (Throwable ignored) {}
         }
         if (prev != null && prev != this) {
