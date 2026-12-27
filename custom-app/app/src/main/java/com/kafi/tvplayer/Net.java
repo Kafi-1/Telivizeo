@@ -29,14 +29,19 @@ public class Net {
         if (client == null) {
             synchronized (Net.class) {
                 if (client == null) {
-                    client = new OkHttpClient.Builder()
+                    OkHttpClient.Builder b = new OkHttpClient.Builder()
                             .dns(IPV4_DNS)
                             .connectTimeout(20, TimeUnit.SECONDS)
                             .readTimeout(30, TimeUnit.SECONDS)
                             .writeTimeout(30, TimeUnit.SECONDS)
                             .followRedirects(true)
-                            .followSslRedirects(true)
-                            .build();
+                            .followSslRedirects(true);
+                    try {
+                        b.sslSocketFactory(Tls.get(), Tls.trustManager());
+                    } catch (Throwable e) {
+                        App.logError("Net", "Custom TLS setup failed, using system default", e);
+                    }
+                    client = b.build();
                 }
             }
         }

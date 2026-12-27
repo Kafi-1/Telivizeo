@@ -9,6 +9,7 @@ import androidx.multidex.MultiDex;
 
 import java.io.File;
 import java.io.FileWriter;
+import java.security.Security;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -40,6 +41,16 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         installCrashHandler();
+        try {
+            Security.insertProviderAt(org.conscrypt.Conscrypt.newProvider(), 1);
+        } catch (Throwable e) {
+            Log.e(TAG, "Conscrypt init failed", e);
+        }
+        try {
+            javax.net.ssl.HttpsURLConnection.setDefaultSSLSocketFactory(Tls.get());
+        } catch (Throwable e) {
+            Log.e(TAG, "TLS init failed", e);
+        }
     }
 
     private void installCrashHandler() {
