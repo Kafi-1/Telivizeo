@@ -11,9 +11,13 @@ import com.google.android.exoplayer2.ExoPlayer;
 import com.google.android.exoplayer2.MediaItem;
 import com.google.android.exoplayer2.PlaybackException;
 import com.google.android.exoplayer2.Player;
+import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource;
+import com.google.android.exoplayer2.source.DefaultMediaSourceFactory;
 import com.google.android.exoplayer2.ui.PlayerView;
 
 import java.util.List;
+
+import javax.net.ssl.SSLException;
 
 public class PlayerActivity extends Activity {
     private ExoPlayer player;
@@ -40,7 +44,13 @@ public class PlayerActivity extends Activity {
         }
         if (index < 0 || index >= list.size()) index = 0;
 
-        player = new ExoPlayer.Builder(this).build();
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(Net.client())
+                .setUserAgent("Mozilla/5.0 (Linux; Android) TVPlayer");
+        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(this);
+        mediaSourceFactory.setHttpDataSourceFactory(httpFactory);
+        player = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(mediaSourceFactory)
+                .build();
         playerView.setPlayer(player);
         player.addListener(new Player.Listener() {
             @Override
@@ -50,11 +60,22 @@ public class PlayerActivity extends Activity {
                     useFallback = true;
                     playCurrent();
                 } else {
-                    Toast.makeText(PlayerActivity.this, "Play error: " + error.getErrorCodeName(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(PlayerActivity.this, friendlyError(error), Toast.LENGTH_LONG).show();
                 }
             }
         });
         playCurrent();
+    }
+
+    private static String friendlyError(PlaybackException error) {
+        Throwable t = error.getCause();
+        while (t != null) {
+            if (t instanceof SSLException) {
+                return "SSL/TLS error - server needs TLS 1.2+";
+            }
+            t = t.getCause();
+        }
+        return "Play error: " + error.getErrorCodeName();
     }
 
     private void playCurrent() {

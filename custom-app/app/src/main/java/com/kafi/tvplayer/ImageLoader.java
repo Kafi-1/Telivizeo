@@ -7,10 +7,13 @@ import android.os.Looper;
 import android.util.LruCache;
 import android.widget.ImageView;
 
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 public class ImageLoader {
     private static final LruCache<String, Bitmap> cache = new LruCache<>(200);
@@ -29,16 +32,21 @@ public class ImageLoader {
             return;
         }
         iv.setTag(key);
+        final OkHttpClient client = Net.client();
         pool.execute(new Runnable() {
             public void run() {
+                Response resp = null;
                 try {
-                    URL u = new URL(url);
-                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(10000);
-                    c.setInstanceFollowRedirects(true);
-                    final Bitmap bmp = BitmapFactory.decodeStream(c.getInputStream());
-                    c.disconnect();
+                    Request req = new Request.Builder()
+                            .url(url)
+                            .header("User-Agent", "Mozilla/5.0 (Linux; Android) TVPlayer")
+                            .build();
+                    resp = client.newCall(req).execute();
+                    if (!resp.isSuccessful()) return;
+                    ResponseBody body = resp.body();
+                    if (body == null) return;
+                    byte[] bytes = body.bytes();
+                    final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     if (bmp != null) {
                         cache.put(key, bmp);
                         main.post(new Runnable() {
@@ -48,6 +56,8 @@ public class ImageLoader {
                         });
                     }
                 } catch (Throwable ignored) {
+                } finally {
+                    if (resp != null) resp.close();
                 }
             }
         });

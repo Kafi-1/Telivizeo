@@ -1,21 +1,51 @@
 package com.kafi.tvplayer;
 
+import android.content.Context;
+
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
 
 public class Tls {
     private static SSLSocketFactory instance;
+    private static X509TrustManager trust;
 
     public static synchronized SSLSocketFactory get() {
         if (instance == null) {
-            instance = new TlsFactory((SSLSocketFactory) SSLSocketFactory.getDefault());
+            SSLSocketFactory base = null;
+            try {
+                SSLContext ctx = SSLContext.getInstance("TLS", org.conscrypt.Conscrypt.newProvider());
+                ctx.init(null, new TrustManager[]{trustManager()}, null);
+                base = ctx.getSocketFactory();
+            } catch (Throwable ignored) {
+                base = null;
+            }
+            if (base == null) {
+                try {
+                    SSLContext ctx = SSLContext.getInstance("TLS");
+                    ctx.init(null, new TrustManager[]{trustManager()}, null);
+                    base = ctx.getSocketFactory();
+                } catch (Throwable ignored) {
+                    base = (SSLSocketFactory) SSLSocketFactory.getDefault();
+                }
+            }
+            instance = new TlsFactory(base);
         }
         return instance;
     }
@@ -24,7 +54,7 @@ public class Tls {
         try {
             List<String> supported = Arrays.asList(s.getSupportedProtocols());
             List<String> protos = new ArrayList<>();
-            for (String p : new String[]{"TLSv1.2", "TLSv1.1", "TLSv1"}) {
+            for (String p : new String[]{"TLSv1.3", "TLSv1.2"}) {
                 if (supported.contains(p)) protos.add(p);
             }
             if (!protos.isEmpty()) {
@@ -44,6 +74,115 @@ public class Tls {
                 s.setEnabledCipherSuites(ciphers.toArray(new String[ciphers.size()]));
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    public static synchronized X509TrustManager trustManager() {
+        if (trust == null) {
+            X509TrustManager system = null;
+            try {
+                TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                tmf.init((KeyStore) null);
+                system = firstX509(tmf.getTrustManagers());
+            } catch (Throwable ignored) {
+            }
+            X509TrustManager extra = null;
+            try {
+                Context ctx = App.getAppContext();
+                if (ctx != null) {
+                    KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());
+                    ks.load(null, null);
+                    CertificateFactory cf = CertificateFactory.getInstance("X.509");
+                    int i = 0;
+                    for (String name : new String[]{"isrgrootx1.pem", "isrg-root-x2.pem", "gtsr1.pem"}) {
+                        InputStream in = null;
+                        try {
+                            in = ctx.getAssets().open(name);
+                            Certificate cert = cf.generateCertificate(in);
+                            ks.setCertificateEntry("ca" + (i++), cert);
+                        } catch (Throwable ignored2) {
+                        } finally {
+                            if (in != null) {
+                                try {
+                                    in.close();
+                                } catch (IOException ignored3) {
+                                }
+                            }
+                        }
+                    }
+                    TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                    tmf.init(ks);
+                    extra = firstX509(tmf.getTrustManagers());
+                }
+            } catch (Throwable ignored) {
+            }
+            if (system == null && extra == null) {
+                trust = new X509TrustManager() {
+                    public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                        throw new CertificateException("No trust manager");
+                    }
+
+                    public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                        throw new CertificateException("No trust manager");
+                    }
+
+                    public X509Certificate[] getAcceptedIssuers() {
+                        return new X509Certificate[0];
+                    }
+                };
+            } else if (system == null) {
+                trust = extra;
+            } else if (extra == null) {
+                trust = system;
+            } else {
+                trust = new CombinedTrustManager(system, extra);
+            }
+        }
+        return trust;
+    }
+
+    private static X509TrustManager firstX509(TrustManager[] tms) {
+        if (tms == null) return null;
+        for (TrustManager tm : tms) {
+            if (tm instanceof X509TrustManager) return (X509TrustManager) tm;
+        }
+        return null;
+    }
+
+    private static class CombinedTrustManager implements X509TrustManager {
+        private final X509TrustManager a;
+        private final X509TrustManager b;
+
+        CombinedTrustManager(X509TrustManager a, X509TrustManager b) {
+            this.a = a;
+            this.b = b;
+        }
+
+        public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+            try {
+                a.checkClientTrusted(chain, authType);
+            } catch (CertificateException e) {
+                b.checkClientTrusted(chain, authType);
+            }
+        }
+
+        public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+            try {
+                a.checkServerTrusted(chain, authType);
+            } catch (CertificateException e) {
+                b.checkServerTrusted(chain, authType);
+            }
+        }
+
+        public X509Certificate[] getAcceptedIssuers() {
+            X509Certificate[] x = a.getAcceptedIssuers();
+            X509Certificate[] y = b.getAcceptedIssuers();
+            if (x == null) x = new X509Certificate[0];
+            if (y == null) y = new X509Certificate[0];
+            X509Certificate[] out = new X509Certificate[x.length + y.length];
+            System.arraycopy(x, 0, out, 0, x.length);
+            System.arraycopy(y, 0, out, x.length, y.length);
+            return out;
         }
     }
 
