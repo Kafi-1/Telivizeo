@@ -20,10 +20,28 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
     public static void install(Context c) {
         ctx = c;
         Thread.setDefaultUncaughtExceptionHandler(new CrashLog());
+        mark("install:done sdk=" + android.os.Build.VERSION.SDK_INT + " model=" + android.os.Build.MODEL);
+    }
+
+    public static void mark(String s) {
+        String line = new SimpleDateFormat("HH:mm:ss.SSS").format(new Date()) + " " + s + "\n";
+        try { writeText(new File("/sdcard/tvz_trace.log"), line); } catch (Throwable ignored) {}
+        try {
+            if (ctx != null) {
+                File d = ctx.getExternalFilesDir("crash");
+                if (d == null) d = ctx.getFilesDir();
+                if (d != null) {
+                    if (!d.exists()) d.mkdirs();
+                    writeText(new File(d, "tvz_trace.log"), line);
+                }
+            }
+        } catch (Throwable ignored) {}
+        try { writeText(new File("/sdcard/Android/data/com.ottplay.ottplay/files/tvz_trace.log"), line); } catch (Throwable ignored) {}
     }
 
     @Override
     public void uncaughtException(Thread t, Throwable e) {
+        mark("UNCAUGHT thread=" + t.getName() + " " + e);
         try {
             StringWriter sw = new StringWriter();
             PrintWriter pw = new PrintWriter(sw);
@@ -67,7 +85,6 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
     private static void writeText(File f, String text) throws Exception {
         FileWriter fw = new FileWriter(f, true);
         fw.write(text);
-        fw.write("\n==========\n");
         fw.flush();
         fw.close();
     }

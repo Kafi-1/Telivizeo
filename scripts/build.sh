@@ -66,7 +66,10 @@ cp "$MV" "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 rm "$MV"
 sed -i 's#^\.super Landroid/app/Application;#.super Landroidx/multidex/MultiDexApplication;#' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 grep -n '^\.super' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
+sed -i 's#^\.method public onCreate()V#.method public onCreateOrig()V#' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
+grep -q '^\.method public onCreateOrig()V' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali" || { echo "ERROR: onCreate rename failed"; exit 1; }
 cat scripts/attach_patch.smali >> "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
+cat scripts/oncreate_wrapper.smali >> "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 
 # --- 5) reassemble dex ---
 java -cp "$TOOLS/smali.jar:$DEPS" org.jf.smali.Main a "$WORK/smali1" -o "$WORK/apk/classes.dex"
