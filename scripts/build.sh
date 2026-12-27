@@ -51,6 +51,7 @@ if [ ! -f "$MV" ]; then
   echo "ERROR: MyApplication.smali not found at $MV"
   exit 1
 fi
+mkdir -p "$WORK/smali1/com/ottplay/ottplay"
 cp "$MV" "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 rm "$MV"
 sed -i 's#^\.super Landroid/app/Application;#.super Landroidx/multidex/MultiDexApplication;#' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
