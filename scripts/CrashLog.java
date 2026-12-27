@@ -8,9 +8,15 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 import android.content.Context;
+import android.graphics.PixelFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.WindowManager;
+import android.widget.TextView;
 
 public class CrashLog implements Thread.UncaughtExceptionHandler {
     private static Context ctx;
+    private static volatile boolean handled = false;
     private final Thread.UncaughtExceptionHandler prev;
 
     public CrashLog() {
@@ -39,24 +45,24 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
         try { writeText(new File("/sdcard/Android/data/com.ottplay.ottplay/files/tvz_trace.log"), line); } catch (Throwable ignored) {}
     }
 
-    @Override
-    public void uncaughtException(Thread t, Throwable e) {
-        mark("UNCAUGHT thread=" + t.getName() + " " + e);
-        try {
-            StringWriter sw = new StringWriter();
-            PrintWriter pw = new PrintWriter(sw);
-            pw.println("TIME: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
-            pw.println("THREAD: " + t.getName());
-            pw.println("ANDROID: " + android.os.Build.VERSION.RELEASE + " SDK " + android.os.Build.VERSION.SDK_INT);
-            e.printStackTrace(pw);
-            Throwable c = e.getCause();
-            if (c != null) {
-                pw.println("--- CAUSE ---");
-                c.printStackTrace(pw);
-            }
-            pw.flush();
-            String text = sw.toString();
+    private static String buildText(Thread t, Throwable e) {
+        StringWriter sw = new StringWriter();
+        PrintWriter pw = new PrintWriter(sw);
+        pw.println("TIME: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
+        pw.println("THREAD: " + t.getName());
+        pw.println("ANDROID: " + android.os.Build.VERSION.RELEASE + " SDK " + android.os.Build.VERSION.SDK_INT + " " + android.os.Build.MODEL);
+        e.printStackTrace(pw);
+        Throwable c = e.getCause();
+        if (c != null) {
+            pw.println("--- CAUSE ---");
+            c.printStackTrace(pw);
+        }
+        pw.flush();
+        return sw.toString();
+    }
 
+    private static void writeAll(String text) {
+        try {
             File dir = null;
             try {
                 if (ctx != null) {
@@ -73,7 +79,51 @@ public class CrashLog implements Thread.UncaughtExceptionHandler {
                 writeText(new File("/sdcard/tvz_crash.log"), text);
             } catch (Throwable ignored) {}
         } catch (Throwable ignored) {}
+    }
 
+    private static void showOverlay(final String text) {
+        final String msg = text.length() > 3000 ? text.substring(0, 3000) : text;
+        Runnable r = new Runnable() {
+            public void run() {
+                try {
+                    if (ctx == null) return;
+                    TextView tv = new TextView(ctx);
+                    tv.setText("TELEVIZO CRASH - screenshot this\n\n" + msg);
+                    tv.setTextSize(11);
+                    tv.setTextColor(0xFFFFFFFF);
+                    tv.setBackgroundColor(0xE6000000);
+                    tv.setPadding(40, 40, 40, 40);
+                    WindowManager wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+                    WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                            WindowManager.LayoutParams.MATCH_PARENT,
+                            WindowManager.LayoutParams.MATCH_PARENT,
+                            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                            PixelFormat.TRANSLUCENT);
+                    wm.addView(tv, lp);
+                } catch (Throwable ignored) {}
+            }
+        };
+        try {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                r.run();
+            } else {
+                new Handler(Looper.getMainLooper()).post(r);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void uncaughtException(Thread t, Throwable e) {
+        boolean first = !handled;
+        handled = true;
+        String text = buildText(t, e);
+        mark("UNCAUGHT thread=" + t.getName() + " " + e);
+        writeAll(text);
+        if (first) {
+            showOverlay(text);
+            try { Thread.sleep(60000); } catch (Throwable ignored) {}
+        }
         if (prev != null && prev != this) {
             prev.uncaughtException(t, e);
         } else {
