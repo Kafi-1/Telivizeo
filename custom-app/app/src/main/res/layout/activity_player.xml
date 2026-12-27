@@ -16,9 +16,13 @@
         android:id="@+id/playerTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        android:padding="8dp"
-        android:background="#99000000"
+        android:layout_margin="20dp"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:background="@drawable/title_bg"
         android:textColor="@android:color/white"
-        android:textSize="18sp" />
+        android:textSize="20sp"
+        android:textStyle="bold" />
 </FrameLayout>

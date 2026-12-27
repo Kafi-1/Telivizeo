@@ -36,12 +36,14 @@ public class MainActivity extends AppCompatActivity {
     private final List<Channel> shown = new ArrayList<>();
     private final List<String[]> cats = new ArrayList<>();
     private String selectedCat = "";
+    private String selectedCatName = "All";
     private String query = "";
 
     private View loginPanel;
     private View listPanel;
     private ProgressBar progress;
     private TextView status;
+    private TextView chHeader;
     private EditText hostEd;
     private EditText userEd;
     private EditText passEd;
@@ -62,6 +64,7 @@ public class MainActivity extends AppCompatActivity {
         listPanel = findViewById(R.id.listPanel);
         progress = findViewById(R.id.progress);
         status = findViewById(R.id.status);
+        chHeader = findViewById(R.id.chHeader);
         hostEd = findViewById(R.id.host);
         userEd = findViewById(R.id.user);
         passEd = findViewById(R.id.pass);
@@ -237,6 +240,7 @@ public class MainActivity extends AppCompatActivity {
                                 cats.add(new String[]{e.getKey(), e.getValue()});
                             }
                             selectedCat = "";
+                            selectedCatName = "All";
                             catAdapter.notifyDataSetChanged();
                             applyFilter();
                             setStatus(allChannels.size() + " channels loaded");
@@ -280,6 +284,7 @@ public class MainActivity extends AppCompatActivity {
                             }
                             for (String g : groups.keySet()) cats.add(new String[]{g, g});
                             selectedCat = "";
+                            selectedCatName = "All";
                             catAdapter.notifyDataSetChanged();
                             applyFilter();
                             setStatus(allChannels.size() + " channels loaded");
@@ -303,6 +308,9 @@ public class MainActivity extends AppCompatActivity {
             if (!selectedCat.isEmpty() && !selectedCat.equals(c.group)) continue;
             if (!query.isEmpty() && !c.name.toLowerCase().contains(query)) continue;
             shown.add(c);
+        }
+        if (chHeader != null) {
+            chHeader.setText(selectedCatName + "  -  " + shown.size() + " channels");
         }
         chAdapter.notifyDataSetChanged();
     }
@@ -337,6 +345,7 @@ public class MainActivity extends AppCompatActivity {
             h.tv.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     selectedCat = c[0];
+                    selectedCatName = c[1];
                     notifyDataSetChanged();
                     applyFilter();
                 }
@@ -351,11 +360,13 @@ public class MainActivity extends AppCompatActivity {
     private class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.VH> {
         class VH extends RecyclerView.ViewHolder {
             TextView name;
+            TextView num;
             ImageView logo;
 
             VH(View v) {
                 super(v);
                 name = v.findViewById(R.id.chName);
+                num = v.findViewById(R.id.chNum);
                 logo = v.findViewById(R.id.chLogo);
             }
         }
@@ -368,6 +379,7 @@ public class MainActivity extends AppCompatActivity {
 
         public void onBindViewHolder(@NonNull VH h, final int pos) {
             final Channel c = shown.get(pos);
+            h.num.setText(String.valueOf(pos + 1));
             h.name.setText(c.name);
             h.logo.setTag(null);
             if (c.logo != null && !c.logo.isEmpty()) {
