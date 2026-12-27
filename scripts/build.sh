@@ -9,11 +9,19 @@ TOOLS="$(pwd)/.tools"
 rm -rf "$WORK"
 mkdir -p "$WORK" "$TOOLS"
 
-# --- download tools ---
-[ -f "$TOOLS/baksmali.jar" ] || curl -sSL -o "$TOOLS/baksmali.jar" https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar
-[ -f "$TOOLS/smali.jar" ]    || curl -sSL -o "$TOOLS/smali.jar"    https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar
-[ -f "$TOOLS/r8.jar" ]       || curl -sSL -o "$TOOLS/r8.jar"       https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.42/r8-8.2.42.jar
-[ -f "$TOOLS/multidex.aar" ] || curl -sSL -o "$TOOLS/multidex.aar" https://dl.google.com/dl/android/maven2/androidx/multidex/multidex/2.0.1/multidex-2.0.1.aar
+dl() { [ -f "$TOOLS/$1" ] || curl -sSL -o "$TOOLS/$1" "$2"; }
+dl baksmali.jar    https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar
+dl smali.jar       https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar
+dl dexlib2.jar     https://repo1.maven.org/maven2/org/smali/dexlib2/2.5.2/dexlib2-2.5.2.jar
+dl util.jar        https://repo1.maven.org/maven2/org/smali/util/2.5.2/util-2.5.2.jar
+dl guava.jar       https://repo1.maven.org/maven2/com/google/guava/guava/27.1-android/guava-27.1-android.jar
+dl jcommander.jar  https://repo1.maven.org/maven2/com/beust/jcommander/1.64/jcommander-1.64.jar
+dl failureaccess.jar https://repo1.maven.org/maven2/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar
+dl jsr305.jar      https://repo1.maven.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar
+dl r8.jar          https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.42/r8-8.2.42.jar
+dl multidex.aar    https://dl.google.com/dl/android/maven2/androidx/multidex/multidex/2.0.1/multidex-2.0.1.aar
+
+DEPS="$TOOLS/dexlib2.jar:$TOOLS/util.jar:$TOOLS/guava.jar:$TOOLS/jcommander.jar:$TOOLS/failureaccess.jar:$TOOLS/jsr305.jar"
 
 # --- unpack input apk ---
 mkdir -p "$WORK/apk"
@@ -24,8 +32,8 @@ node scripts/patch_manifest.js "$WORK/apk/AndroidManifest.xml"
 
 # --- 2) disassemble dex ---
 mkdir -p "$WORK/smali1" "$WORK/smali2"
-java -jar "$TOOLS/baksmali.jar" d "$WORK/apk/classes.dex"  -o "$WORK/smali1"
-java -jar "$TOOLS/baksmali.jar" d "$WORK/apk/classes2.dex" -o "$WORK/smali2"
+java -cp "$TOOLS/baksmali.jar:$DEPS" org.jf.baksmali.Main d "$WORK/apk/classes.dex"  -o "$WORK/smali1"
+java -cp "$TOOLS/baksmali.jar:$DEPS" org.jf.baksmali.Main d "$WORK/apk/classes2.dex" -o "$WORK/smali2"
 
 # --- 3) build androidx.multidex dex -> smali ---
 mkdir -p "$WORK/md"
@@ -34,7 +42,7 @@ mkdir -p "$WORK/md/dex"
 java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 --min-api 19 --output "$WORK/md/dex" "$WORK/md/classes.jar"
 ls -la "$WORK/md/dex"
 mkdir -p "$WORK/smali_md"
-java -jar "$TOOLS/baksmali.jar" d "$WORK/md/dex/classes.dex" -o "$WORK/smali_md"
+java -cp "$TOOLS/baksmali.jar:$DEPS" org.jf.baksmali.Main d "$WORK/md/dex/classes.dex" -o "$WORK/smali_md"
 cp -r "$WORK/smali_md/"* "$WORK/smali1/"
 
 # --- 4) move MyApplication into main dex + extend MultiDexApplication ---
@@ -49,8 +57,8 @@ sed -i 's#^\.super Landroid/app/Application;#.super Landroidx/multidex/MultiDexA
 grep -n '^\.super' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 
 # --- 5) reassemble dex ---
-java -jar "$TOOLS/smali.jar" a "$WORK/smali1" -o "$WORK/apk/classes.dex"
-java -jar "$TOOLS/smali.jar" a "$WORK/smali2" -o "$WORK/apk/classes2.dex"
+java -cp "$TOOLS/smali.jar:$DEPS" org.jf.smali.Main a "$WORK/smali1" -o "$WORK/apk/classes.dex"
+java -cp "$TOOLS/smali.jar:$DEPS" org.jf.smali.Main a "$WORK/smali2" -o "$WORK/apk/classes2.dex"
 
 # --- 6) repack without old signatures ---
 rm -rf "$WORK/apk/META-INF"
