@@ -21,6 +21,7 @@ dl jsr305.jar      https://repo1.maven.org/maven2/com/google/code/findbugs/jsr30
 dl antlr-runtime.jar https://repo1.maven.org/maven2/org/antlr/antlr-runtime/3.5.2/antlr-runtime-3.5.2.jar
 dl r8.jar          https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.42/r8-8.2.42.jar
 dl multidex.aar    https://dl.google.com/dl/android/maven2/androidx/multidex/multidex/2.0.1/multidex-2.0.1.aar
+dl android19.jar   https://raw.githubusercontent.com/Sable/android-platforms/master/android-19/android.jar
 
 DEPS="$TOOLS/dexlib2.jar:$TOOLS/util.jar:$TOOLS/guava.jar:$TOOLS/jcommander.jar:$TOOLS/failureaccess.jar:$TOOLS/jsr305.jar:$TOOLS/antlr-runtime.jar"
 
@@ -46,6 +47,14 @@ mkdir -p "$WORK/smali_md"
 java -cp "$TOOLS/baksmali.jar:$DEPS" org.jf.baksmali.Main d "$WORK/md/dex/classes.dex" -o "$WORK/smali_md"
 cp -r "$WORK/smali_md/"* "$WORK/smali1/"
 
+# --- 3b) build crash logger (tvz.CrashLog) into main dex ---
+mkdir -p "$WORK/crashcls" "$WORK/crash_dex" "$WORK/smali_crash"
+javac --release 8 -nowarn -cp "$TOOLS/android19.jar" -d "$WORK/crashcls" scripts/CrashLog.java
+jar cf "$WORK/crash.jar" -C "$WORK/crashcls" .
+java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 --min-api 19 --output "$WORK/crash_dex" "$WORK/crash.jar"
+java -cp "$TOOLS/baksmali.jar:$DEPS" org.jf.baksmali.Main d "$WORK/crash_dex/classes.dex" -o "$WORK/smali_crash"
+cp -r "$WORK/smali_crash/"* "$WORK/smali1/"
+
 # --- 4) move MyApplication into main dex + extend MultiDexApplication ---
 MV="$WORK/smali2/com/ottplay/ottplay/MyApplication.smali"
 if [ ! -f "$MV" ]; then
@@ -57,6 +66,7 @@ cp "$MV" "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 rm "$MV"
 sed -i 's#^\.super Landroid/app/Application;#.super Landroidx/multidex/MultiDexApplication;#' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 grep -n '^\.super' "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
+cat scripts/attach_patch.smali >> "$WORK/smali1/com/ottplay/ottplay/MyApplication.smali"
 
 # --- 5) reassemble dex ---
 java -cp "$TOOLS/smali.jar:$DEPS" org.jf.smali.Main a "$WORK/smali1" -o "$WORK/apk/classes.dex"
