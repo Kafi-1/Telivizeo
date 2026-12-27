@@ -47,8 +47,7 @@ public class PlayerActivity extends Activity {
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
                 .setUserAgent("Mozilla/5.0 (Linux; Android) TVPlayer")
                 .setAllowCrossProtocolRedirects(true);
-        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(this);
-        mediaSourceFactory.setHttpDataSourceFactory(httpFactory);
+        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(httpFactory);
         player = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build();
