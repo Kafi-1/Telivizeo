@@ -30,7 +30,7 @@ public class Tls {
         if (instance == null) {
             SSLSocketFactory base = null;
             try {
-                SSLContext ctx = SSLContext.getInstance("TLS", org.conscrypt.Conscrypt.newProvider());
+                SSLContext ctx = SSLContext.getInstance("TLS");
                 ctx.init(null, new TrustManager[]{trustManager()}, null);
                 base = ctx.getSocketFactory();
             } catch (Throwable ignored) {

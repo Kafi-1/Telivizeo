@@ -7,12 +7,16 @@ import android.util.Log;
 
 import androidx.multidex.MultiDex;
 
+import org.conscrypt.Conscrypt;
+
 import java.io.File;
 import java.io.FileWriter;
+import java.security.Security;
 
 import javax.net.ssl.HttpsURLConnection;
 
 public class App extends Application {
+    private static final String TAG = "App";
     private static Context appContext;
 
     public static Context getAppContext() {
@@ -22,6 +26,20 @@ public class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        installCrashHandler();
+        try {
+            Security.insertProviderAt(Conscrypt.newProvider(), 1);
+        } catch (Throwable e) {
+            Log.e(TAG, "Conscrypt init failed", e);
+        }
+        try {
+            HttpsURLConnection.setDefaultSSLSocketFactory(Tls.get());
+        } catch (Throwable e) {
+            Log.e(TAG, "TLS init failed", e);
+        }
+    }
+
+    private void installCrashHandler() {
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             public void uncaughtException(Thread t, Throwable e) {
@@ -50,10 +68,6 @@ public class App extends Application {
         super.attachBaseContext(base);
         appContext = base;
         System.setProperty("java.net.preferIPv4Stack", "true");
-        try {
-            HttpsURLConnection.setDefaultSSLSocketFactory(Tls.get());
-        } catch (Throwable ignored) {
-        }
         MultiDex.install(this);
     }
 }
