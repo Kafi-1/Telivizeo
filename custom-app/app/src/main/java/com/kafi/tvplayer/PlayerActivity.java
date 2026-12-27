@@ -11,9 +11,9 @@ import com.google.android.exoplayer2.ExoPlayer;
 import com.google.android.exoplayer2.MediaItem;
 import com.google.android.exoplayer2.PlaybackException;
 import com.google.android.exoplayer2.Player;
-import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource;
 import com.google.android.exoplayer2.source.DefaultMediaSourceFactory;
 import com.google.android.exoplayer2.ui.PlayerView;
+import com.google.android.exoplayer2.upstream.DefaultHttpDataSource;
 
 import java.util.List;
 
@@ -44,8 +44,9 @@ public class PlayerActivity extends Activity {
         }
         if (index < 0 || index >= list.size()) index = 0;
 
-        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(Net.client())
-                .setUserAgent("Mozilla/5.0 (Linux; Android) TVPlayer");
+        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
+                .setUserAgent("Mozilla/5.0 (Linux; Android) TVPlayer")
+                .setAllowCrossProtocolRedirects(true);
         DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(this);
         mediaSourceFactory.setHttpDataSourceFactory(httpFactory);
         player = new ExoPlayer.Builder(this)
