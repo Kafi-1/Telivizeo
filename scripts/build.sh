@@ -18,10 +18,11 @@ dl guava.jar       https://repo1.maven.org/maven2/com/google/guava/guava/27.1-an
 dl jcommander.jar  https://repo1.maven.org/maven2/com/beust/jcommander/1.64/jcommander-1.64.jar
 dl failureaccess.jar https://repo1.maven.org/maven2/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar
 dl jsr305.jar      https://repo1.maven.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar
+dl antlr-runtime.jar https://repo1.maven.org/maven2/org/antlr/antlr-runtime/3.5.2/antlr-runtime-3.5.2.jar
 dl r8.jar          https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.42/r8-8.2.42.jar
 dl multidex.aar    https://dl.google.com/dl/android/maven2/androidx/multidex/multidex/2.0.1/multidex-2.0.1.aar
 
-DEPS="$TOOLS/dexlib2.jar:$TOOLS/util.jar:$TOOLS/guava.jar:$TOOLS/jcommander.jar:$TOOLS/failureaccess.jar:$TOOLS/jsr305.jar"
+DEPS="$TOOLS/dexlib2.jar:$TOOLS/util.jar:$TOOLS/guava.jar:$TOOLS/jcommander.jar:$TOOLS/failureaccess.jar:$TOOLS/jsr305.jar:$TOOLS/antlr-runtime.jar"
 
 # --- unpack input apk ---
 mkdir -p "$WORK/apk"
