@@ -1,19 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/catName"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/catItem"
     android:layout_width="match_parent"
     android:layout_height="50dp"
     android:layout_marginLeft="6dp"
     android:layout_marginRight="6dp"
     android:layout_marginTop="3dp"
     android:layout_marginBottom="3dp"
+    android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingLeft="16dp"
     android:paddingRight="12dp"
     android:focusable="true"
     android:clickable="true"
-    android:background="@drawable/cat_bg"
-    android:textColor="@color/cat_text"
-    android:textSize="15sp"
-    android:singleLine="true"
-    android:ellipsize="end" />
+    android:background="@drawable/cat_bg">
+
+    <View
+        android:layout_width="4dp"
+        android:layout_height="24dp"
+        android:layout_marginLeft="6dp"
+        android:background="@drawable/cat_indicator" />
+
+    <TextView
+        android:id="@+id/catName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="12dp"
+        android:textColor="@color/cat_text"
+        android:textSize="15sp"
+        android:singleLine="true"
+        android:ellipsize="end" />
+</LinearLayout>

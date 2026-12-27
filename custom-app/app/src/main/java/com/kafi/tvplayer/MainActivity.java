@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -91,7 +92,12 @@ public class MainActivity extends AppCompatActivity {
         chRv = findViewById(R.id.channels);
 
         catRv.setLayoutManager(new LinearLayoutManager(this));
-        chRv.setLayoutManager(new LinearLayoutManager(this));
+        float widthDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        if (widthDp >= 900f) {
+            chRv.setLayoutManager(new GridLayoutManager(this, 2));
+        } else {
+            chRv.setLayoutManager(new LinearLayoutManager(this));
+        }
         catAdapter = new CategoryAdapter();
         chAdapter = new ChannelAdapter();
         catRv.setAdapter(catAdapter);
@@ -373,7 +379,7 @@ public class MainActivity extends AppCompatActivity {
 
             VH(View v) {
                 super(v);
-                tv = (TextView) v;
+                tv = v.findViewById(R.id.catName);
             }
         }
 
@@ -386,8 +392,8 @@ public class MainActivity extends AppCompatActivity {
         public void onBindViewHolder(@NonNull VH h, final int pos) {
             final String[] c = cats.get(pos);
             h.tv.setText(c[1]);
-            h.tv.setSelected(selectedCat.equals(c[0]));
-            h.tv.setOnClickListener(new View.OnClickListener() {
+            h.itemView.setSelected(selectedCat.equals(c[0]));
+            h.itemView.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     selectedCat = c[0];
                     selectedCatName = c[1];
@@ -405,15 +411,19 @@ public class MainActivity extends AppCompatActivity {
     private class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.VH> {
         class VH extends RecyclerView.ViewHolder {
             TextView name;
+            TextView group;
             TextView num;
             TextView star;
+            TextView letter;
             ImageView logo;
 
             VH(View v) {
                 super(v);
                 name = v.findViewById(R.id.chName);
+                group = v.findViewById(R.id.chGroup);
                 num = v.findViewById(R.id.chNum);
                 star = v.findViewById(R.id.chStar);
+                letter = v.findViewById(R.id.chLetter);
                 logo = v.findViewById(R.id.chLogo);
             }
         }
@@ -428,6 +438,12 @@ public class MainActivity extends AppCompatActivity {
             final Channel c = shown.get(pos);
             h.num.setText(String.valueOf(pos + 1));
             h.name.setText(c.name);
+            if (c.group != null && !c.group.isEmpty()) {
+                h.group.setText(c.group);
+                h.group.setVisibility(View.VISIBLE);
+            } else {
+                h.group.setVisibility(View.GONE);
+            }
             boolean fav = favorites.contains(c.url);
             h.star.setText("★");
             h.star.setTextColor(ContextCompat.getColor(MainActivity.this,
@@ -439,9 +455,12 @@ public class MainActivity extends AppCompatActivity {
             });
             h.logo.setTag(null);
             if (c.logo != null && !c.logo.isEmpty()) {
+                h.letter.setVisibility(View.GONE);
                 ImageLoader.load(h.logo, c.logo);
             } else {
                 h.logo.setImageDrawable(null);
+                h.letter.setVisibility(View.VISIBLE);
+                h.letter.setText(c.name.isEmpty() ? "?" : c.name.substring(0, 1).toUpperCase());
             }
             h.itemView.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {

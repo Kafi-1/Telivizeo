@@ -33,7 +33,8 @@ public class Http {
         Socket sock = connect(host, port);
         try {
             if (https) {
-                sock = ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(sock, host, port, true);
+                sock = Tls.get().createSocket(sock, host, port, true);
+                ((javax.net.ssl.SSLSocket) sock).startHandshake();
             }
             OutputStream out = sock.getOutputStream();
             String req = "GET " + path + " HTTP/1.1\r\n"
