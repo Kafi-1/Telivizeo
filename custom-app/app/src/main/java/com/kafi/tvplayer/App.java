@@ -12,6 +12,9 @@ import org.conscrypt.Conscrypt;
 import java.io.File;
 import java.io.FileWriter;
 import java.security.Security;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -21,6 +24,21 @@ public class App extends Application {
 
     public static Context getAppContext() {
         return appContext;
+    }
+
+    public static void logError(String tag, String msg, Throwable e) {
+        Log.e(tag, msg, e);
+        try {
+            File f = new File("/sdcard/Extort/error.txt");
+            File parent = f.getParentFile();
+            if (parent != null) parent.mkdirs();
+            FileWriter w = new FileWriter(f, true);
+            w.write(new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + " " + tag + " " + msg + "\n");
+            if (e != null) w.write(Log.getStackTraceString(e) + "\n");
+            w.write("\n");
+            w.close();
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

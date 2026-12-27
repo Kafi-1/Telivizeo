@@ -11,16 +11,12 @@ public class Net {
         if (client == null) {
             synchronized (Net.class) {
                 if (client == null) {
-                    OkHttpClient.Builder b = new OkHttpClient.Builder()
-                            .connectTimeout(15, TimeUnit.SECONDS)
+                    client = new OkHttpClient.Builder()
+                            .connectTimeout(20, TimeUnit.SECONDS)
                             .readTimeout(30, TimeUnit.SECONDS)
                             .writeTimeout(30, TimeUnit.SECONDS)
-                            .retryOnConnectionFailure(true);
-                    try {
-                        b.sslSocketFactory(Tls.get(), Tls.trustManager());
-                    } catch (Throwable ignored) {
-                    }
-                    client = b.build();
+                            .retryOnConnectionFailure(true)
+                            .build();
                 }
             }
         }

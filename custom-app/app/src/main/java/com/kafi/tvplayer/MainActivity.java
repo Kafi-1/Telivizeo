@@ -263,16 +263,29 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
                 } catch (final Throwable t) {
+                    App.logError("MainActivity", "Load failed type=" + pl.type + " url=" + pl.url, t);
+                    final String err = describe(t);
                     ui.post(new Runnable() {
                         public void run() {
                             setBusy(false);
-                            setStatus((silent ? "Update failed: " : "Error: ") + t.getMessage());
+                            setStatus((silent ? "Update failed: " : "Error: ") + err);
                             scheduleAutoUpdate();
                         }
                     });
                 }
             }
         }).start();
+    }
+
+    private static String describe(Throwable t) {
+        if (t == null) return "unknown error";
+        String m = t.getMessage();
+        StringBuilder sb = new StringBuilder();
+        if (m != null && !m.isEmpty()) sb.append(t.getClass().getSimpleName()).append(": ").append(m);
+        else sb.append(t.toString());
+        Throwable c = t.getCause();
+        if (c != null && c != t) sb.append(" | cause: ").append(c.toString());
+        return sb.toString();
     }
 
     private List<Channel> fetchChannels(Playlist pl) throws Exception {
