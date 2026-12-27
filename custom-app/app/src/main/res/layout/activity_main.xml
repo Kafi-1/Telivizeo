@@ -2,7 +2,8 @@
 <androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/drawer"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/bg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -13,34 +14,31 @@
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="72dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingLeft="16dp"
             android:paddingRight="16dp"
-            android:background="@color/panel">
+            android:background="@drawable/topbar_bg">
 
-            <Button
+            <TextView
                 android:id="@+id/btnMenu"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:minWidth="0dp"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
-                android:text="Menu"
-                android:textAllCaps="false"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:gravity="center"
+                android:text="≡"
                 android:textColor="@color/text"
-                android:textSize="14sp"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:focusable="true"
+                android:clickable="true"
                 android:background="@drawable/btn_bg" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:layout_marginLeft="12dp"
-                android:paddingLeft="10dp"
-                android:paddingRight="10dp"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
+                android:gravity="center"
                 android:background="@drawable/logo_mark"
                 android:text="TV"
                 android:textColor="@color/text"
@@ -52,11 +50,11 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginLeft="12dp"
+                android:layout_marginLeft="14dp"
                 android:layout_marginRight="16dp"
                 android:text="TV Player"
                 android:textColor="@color/text"
-                android:textSize="19sp"
+                android:textSize="20sp"
                 android:textStyle="bold"
                 android:singleLine="true"
                 android:ellipsize="end" />
@@ -64,10 +62,10 @@
             <EditText
                 android:id="@+id/search"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:layout_marginRight="16dp"
-                android:hint="Search channel..."
+                android:layout_height="44dp"
+                android:layout_weight="1.2"
+                android:layout_marginRight="14dp"
+                android:hint="Search channels..."
                 android:textColor="@color/text"
                 android:textColorHint="@color/subtext"
                 android:textSize="15sp"
@@ -76,17 +74,18 @@
                 android:paddingLeft="18dp"
                 android:paddingRight="18dp" />
 
-            <Button
+            <TextView
                 android:id="@+id/btnReload"
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:minWidth="0dp"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
+                android:layout_height="44dp"
+                android:gravity="center"
+                android:paddingLeft="18dp"
+                android:paddingRight="18dp"
                 android:text="Reload"
-                android:textAllCaps="false"
                 android:textColor="@color/text"
                 android:textSize="14sp"
+                android:focusable="true"
+                android:clickable="true"
                 android:background="@drawable/btn_bg" />
         </LinearLayout>
 
@@ -108,7 +107,7 @@
 
                 <LinearLayout
                     android:id="@+id/catRail"
-                    android:layout_width="240dp"
+                    android:layout_width="230dp"
                     android:layout_height="match_parent"
                     android:orientation="vertical"
                     android:background="@color/panel">
@@ -116,8 +115,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingLeft="20dp"
-                        android:paddingTop="14dp"
+                        android:paddingLeft="22dp"
+                        android:paddingTop="18dp"
                         android:paddingBottom="8dp"
                         android:text="CATEGORIES"
                         android:textColor="@color/subtext"
@@ -129,9 +128,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:paddingLeft="4dp"
-                        android:paddingRight="4dp"
-                        android:paddingBottom="8dp"
+                        android:paddingBottom="10dp"
                         android:clipToPadding="false" />
                 </LinearLayout>
 
@@ -150,19 +147,20 @@
                         android:id="@+id/chHeader"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingLeft="20dp"
-                        android:paddingTop="14dp"
-                        android:paddingBottom="6dp"
+                        android:paddingLeft="22dp"
+                        android:paddingTop="18dp"
+                        android:paddingBottom="8dp"
                         android:text="All"
                         android:textColor="@color/subtext"
-                        android:textSize="14sp" />
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/channels"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:padding="6dp"
+                        android:padding="8dp"
                         android:clipToPadding="false" />
                 </LinearLayout>
             </LinearLayout>
@@ -179,44 +177,69 @@
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:background="@color/panel"
+            android:padding="10dp"
+            android:paddingLeft="18dp"
+            android:background="@drawable/status_bg"
             android:textColor="@color/accent_light"
             android:textSize="13sp"
             android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
-        android:layout_width="280dp"
+        android:layout_width="300dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:orientation="vertical"
         android:background="@color/panel">
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:paddingLeft="20dp"
             android:paddingRight="20dp"
-            android:paddingTop="22dp"
-            android:paddingBottom="4dp"
-            android:text="TV PLAYER"
-            android:textColor="@color/accent"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:paddingTop="26dp"
+            android:paddingBottom="22dp"
+            android:background="@drawable/drawer_head_bg">
 
-        <TextView
-            android:id="@+id/drawerTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingLeft="20dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="16dp"
-            android:text="Kafi TV"
-            android:textColor="@color/subtext"
-            android:textSize="14sp"
-            android:singleLine="true"
-            android:ellipsize="end" />
+            <TextView
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:gravity="center"
+                android:background="@drawable/logo_mark"
+                android:text="TV"
+                android:textColor="@color/text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="14dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="TV PLAYER"
+                    android:textColor="@color/text"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/drawerTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Kafi TV"
+                    android:textColor="@color/subtext"
+                    android:textSize="13sp"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
 
         <View
             android:layout_width="match_parent"
@@ -229,14 +252,14 @@
             android:layout_height="54dp"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
-            android:paddingLeft="16dp"
+            android:paddingLeft="18dp"
             android:focusable="true"
             android:clickable="true"
             android:background="@drawable/cat_bg"
             android:text="TV Channels"
-            android:textColor="@color/text"
+            android:textColor="@color/cat_text"
             android:textSize="16sp" />
 
         <TextView
@@ -247,12 +270,12 @@
             android:layout_marginRight="8dp"
             android:layout_marginTop="4dp"
             android:gravity="center_vertical"
-            android:paddingLeft="16dp"
+            android:paddingLeft="18dp"
             android:focusable="true"
             android:clickable="true"
             android:background="@drawable/cat_bg"
             android:text="Favorites"
-            android:textColor="@color/text"
+            android:textColor="@color/cat_text"
             android:textSize="16sp" />
 
         <TextView
@@ -263,13 +286,23 @@
             android:layout_marginRight="8dp"
             android:layout_marginTop="4dp"
             android:gravity="center_vertical"
-            android:paddingLeft="16dp"
+            android:paddingLeft="18dp"
             android:focusable="true"
             android:clickable="true"
             android:background="@drawable/cat_bg"
             android:text="History"
-            android:textColor="@color/text"
+            android:textColor="@color/cat_text"
             android:textSize="16sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/stroke" />
 
         <TextView
             android:id="@+id/menuPlaylists"
@@ -277,14 +310,15 @@
             android:layout_height="54dp"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="10dp"
             android:gravity="center_vertical"
-            android:paddingLeft="16dp"
+            android:paddingLeft="18dp"
             android:focusable="true"
             android:clickable="true"
             android:background="@drawable/cat_bg"
             android:text="Playlists"
-            android:textColor="@color/text"
+            android:textColor="@color/cat_text"
             android:textSize="16sp" />
     </LinearLayout>
 </androidx.drawerlayout.widget.DrawerLayout>

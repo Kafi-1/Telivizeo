@@ -23,6 +23,7 @@ public class PlayerActivity extends Activity {
     private ExoPlayer player;
     private PlayerView playerView;
     private TextView titleView;
+    private TextView subView;
     private List<Channel> list;
     private int index;
     private boolean useFallback = false;
@@ -36,6 +37,7 @@ public class PlayerActivity extends Activity {
         setContentView(R.layout.activity_player);
         playerView = findViewById(R.id.playerView);
         titleView = findViewById(R.id.playerTitle);
+        subView = findViewById(R.id.playerSub);
         list = Store.playList;
         index = getIntent().getIntExtra("index", 0);
         if (list == null || list.isEmpty()) {
@@ -81,6 +83,10 @@ public class PlayerActivity extends Activity {
     private void playCurrent() {
         Channel c = list.get(index);
         titleView.setText(c.name);
+        if (subView != null) {
+            String g = (c.group == null || c.group.isEmpty()) ? "Live TV" : c.group;
+            subView.setText(g + "  •  CH " + (index + 1) + "/" + list.size());
+        }
         String url = (useFallback && c.fallbackUrl != null && !c.fallbackUrl.isEmpty()) ? c.fallbackUrl : c.url;
         player.setMediaItem(MediaItem.fromUri(url));
         player.prepare();

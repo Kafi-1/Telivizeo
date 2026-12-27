@@ -56,6 +56,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView header;
     private TextView status;
     private TextView sectionTitle;
+    private TextView menuTv;
+    private TextView menuFav;
+    private TextView menuHist;
     private ProgressBar progress;
     private EditText searchEd;
     private RecyclerView catRv;
@@ -86,6 +89,9 @@ public class MainActivity extends AppCompatActivity {
         header = findViewById(R.id.chHeader);
         status = findViewById(R.id.status);
         sectionTitle = findViewById(R.id.sectionTitle);
+        menuTv = findViewById(R.id.menuTv);
+        menuFav = findViewById(R.id.menuFav);
+        menuHist = findViewById(R.id.menuHist);
         progress = findViewById(R.id.progress);
         searchEd = findViewById(R.id.search);
         catRv = findViewById(R.id.cats);
@@ -113,17 +119,17 @@ public class MainActivity extends AppCompatActivity {
                 loadActive(true, false);
             }
         });
-        findViewById(R.id.menuTv).setOnClickListener(new View.OnClickListener() {
+        menuTv.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 setSection("tv");
             }
         });
-        findViewById(R.id.menuFav).setOnClickListener(new View.OnClickListener() {
+        menuFav.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 setSection("fav");
             }
         });
-        findViewById(R.id.menuHist).setOnClickListener(new View.OnClickListener() {
+        menuHist.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 setSection("hist");
             }
@@ -155,8 +161,15 @@ public class MainActivity extends AppCompatActivity {
         active = PlaylistStore.getActive(this);
         drawerTitle.setText(active.name);
         section = "tv";
+        updateMenuSelection();
         applyFilter();
         loadActive(true, false);
+    }
+
+    private void updateMenuSelection() {
+        if (menuTv != null) menuTv.setSelected("tv".equals(section));
+        if (menuFav != null) menuFav.setSelected("fav".equals(section));
+        if (menuHist != null) menuHist.setSelected("hist".equals(section));
     }
 
     @Override
@@ -201,6 +214,7 @@ public class MainActivity extends AppCompatActivity {
             if ("tv".equals(s)) sectionTitle.setText(active.name);
             else sectionTitle.setText("fav".equals(s) ? "Favorites" : "History");
         }
+        updateMenuSelection();
         applyFilter();
     }
 
@@ -362,7 +376,7 @@ public class MainActivity extends AppCompatActivity {
         if (header != null) {
             String label = "tv".equals(section) ? selectedCatName
                     : ("fav".equals(section) ? "Favorites" : "History");
-            header.setText(label + "  -  " + shown.size() + " channels");
+            header.setText(label + "  •  " + shown.size() + " channels");
         }
         chAdapter.notifyDataSetChanged();
     }
