@@ -25,41 +25,44 @@ public class ImageLoader {
             iv.setImageDrawable(null);
             return;
         }
-        final String key = url;
-        Bitmap b = cache.get(key);
-        if (b != null) {
-            iv.setImageBitmap(b);
-            return;
-        }
-        iv.setTag(key);
-        final OkHttpClient client = Net.client();
-        pool.execute(new Runnable() {
-            public void run() {
-                Response resp = null;
-                try {
-                    Request req = new Request.Builder()
-                            .url(url)
-                            .header("User-Agent", "Mozilla/5.0 (Linux; Android) TVPlayer")
-                            .build();
-                    resp = client.newCall(req).execute();
-                    if (!resp.isSuccessful()) return;
-                    ResponseBody body = resp.body();
-                    if (body == null) return;
-                    byte[] bytes = body.bytes();
-                    final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    if (bmp != null) {
-                        cache.put(key, bmp);
-                        main.post(new Runnable() {
-                            public void run() {
-                                if (key.equals(iv.getTag())) iv.setImageBitmap(bmp);
-                            }
-                        });
-                    }
-                } catch (Throwable ignored) {
-                } finally {
-                    if (resp != null) resp.close();
-                }
+        try {
+            final String key = url;
+            Bitmap b = cache.get(key);
+            if (b != null) {
+                iv.setImageBitmap(b);
+                return;
             }
-        });
+            iv.setTag(key);
+            pool.execute(new Runnable() {
+                public void run() {
+                    Response resp = null;
+                    try {
+                        final OkHttpClient client = Net.client();
+                        Request req = new Request.Builder()
+                                .url(url)
+                                .header("User-Agent", "Mozilla/5.0 (Linux; Android) TVPlayer")
+                                .build();
+                        resp = client.newCall(req).execute();
+                        if (!resp.isSuccessful()) return;
+                        ResponseBody body = resp.body();
+                        if (body == null) return;
+                        byte[] bytes = body.bytes();
+                        final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                        if (bmp != null) {
+                            cache.put(key, bmp);
+                            main.post(new Runnable() {
+                                public void run() {
+                                    if (key.equals(iv.getTag())) iv.setImageBitmap(bmp);
+                                }
+                            });
+                        }
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (resp != null) resp.close();
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
     }
 }
