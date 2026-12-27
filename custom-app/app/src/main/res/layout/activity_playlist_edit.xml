@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:background="@color/panel">
+
+        <Button
+            android:id="@+id/btnBack"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:minWidth="0dp"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:text="Back"
+            android:textAllCaps="false"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:background="@drawable/btn_bg" />
+
+        <TextView
+            android:id="@+id/editTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginLeft="16dp"
+            android:text="Add Playlist"
+            android:textColor="@color/text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/stroke" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="24dp">
+
+            <LinearLayout
+                android:layout_width="520dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:padding="28dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Playlist Name"
+                    android:textColor="@color/subtext"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/plName"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="6dp"
+                    android:hint="Playlist name"
+                    android:inputType="text"
+                    android:textColor="@color/text"
+                    android:textColorHint="@color/subtext"
+                    android:textSize="15sp"
+                    android:singleLine="true"
+                    android:background="@drawable/input_bg"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Type"
+                    android:textColor="@color/subtext"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnTypeM3u"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:text="M3U URL"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text"
+                        android:textSize="14sp"
+                        android:background="@drawable/btn_primary_bg" />
+
+                    <Button
+                        android:id="@+id/btnTypeXtream"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="10dp"
+                        android:text="Xtream Codes"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text"
+                        android:textSize="14sp"
+                        android:background="@drawable/btn_bg" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/m3uPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="M3U URL"
+                        android:textColor="@color/subtext"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/plUrl"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:hint="https://example.com/playlist.m3u"
+                        android:inputType="textUri"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/subtext"
+                        android:textSize="15sp"
+                        android:singleLine="true"
+                        android:background="@drawable/input_bg"
+                        android:paddingLeft="16dp"
+                        android:paddingRight="16dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/xtreamPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Host"
+                        android:textColor="@color/subtext"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/plHost"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:hint="http://server:port"
+                        android:inputType="textUri"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/subtext"
+                        android:textSize="15sp"
+                        android:singleLine="true"
+                        android:background="@drawable/input_bg"
+                        android:paddingLeft="16dp"
+                        android:paddingRight="16dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Username"
+                        android:textColor="@color/subtext"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/plUser"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:hint="Username"
+                        android:inputType="text"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/subtext"
+                        android:textSize="15sp"
+                        android:singleLine="true"
+                        android:background="@drawable/input_bg"
+                        android:paddingLeft="16dp"
+                        android:paddingRight="16dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Password"
+                        android:textColor="@color/subtext"
+                        android:textSize="13sp" />
+
+                    <EditText
+                        android:id="@+id/plPass"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:hint="Password"
+                        android:inputType="textPassword"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/subtext"
+                        android:textSize="15sp"
+                        android:singleLine="true"
+                        android:background="@drawable/input_bg"
+                        android:paddingLeft="16dp"
+                        android:paddingRight="16dp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Auto update interval (minutes)"
+                    android:textColor="@color/subtext"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/plInterval"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="6dp"
+                    android:hint="5"
+                    android:inputType="number"
+                    android:textColor="@color/text"
+                    android:textColorHint="@color/subtext"
+                    android:textSize="15sp"
+                    android:singleLine="true"
+                    android:background="@drawable/input_bg"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp" />
+
+                <Button
+                    android:id="@+id/btnSave"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="22dp"
+                    android:text="Save Playlist"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/btn_primary_bg" />
+            </LinearLayout>
+        </FrameLayout>
+    </ScrollView>
+</LinearLayout>

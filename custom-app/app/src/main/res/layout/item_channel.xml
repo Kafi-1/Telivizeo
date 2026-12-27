@@ -6,7 +6,7 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:paddingLeft="14dp"
-    android:paddingRight="16dp"
+    android:paddingRight="8dp"
     android:focusable="true"
     android:clickable="true"
     android:background="@drawable/item_bg">
@@ -44,4 +44,15 @@
         android:textSize="17sp"
         android:singleLine="true"
         android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/chStar"
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:focusable="true"
+        android:clickable="true"
+        android:text="★"
+        android:textColor="@color/subtext"
+        android:textSize="20sp" />
 </LinearLayout>

@@ -1,12 +1,12 @@
 package com.kafi.tvplayer;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,6 +17,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -24,51 +26,66 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
-    private SharedPreferences prefs;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<Channel> allChannels = new ArrayList<>();
     private final List<Channel> shown = new ArrayList<>();
     private final List<String[]> cats = new ArrayList<>();
+    private final List<Channel> history = new ArrayList<>();
+    private Set<String> favorites;
     private String selectedCat = "";
     private String selectedCatName = "All";
+    private String section = "tv";
     private String query = "";
+    private Playlist active;
+    private String loadedSig = "";
 
-    private View loginPanel;
-    private View listPanel;
-    private ProgressBar progress;
+    private DrawerLayout drawer;
+    private View catRail;
+    private TextView drawerTitle;
+    private TextView header;
     private TextView status;
-    private TextView chHeader;
-    private EditText hostEd;
-    private EditText userEd;
-    private EditText passEd;
-    private EditText m3uEd;
+    private TextView sectionTitle;
+    private ProgressBar progress;
     private EditText searchEd;
     private RecyclerView catRv;
     private RecyclerView chRv;
     private CategoryAdapter catAdapter;
     private ChannelAdapter chAdapter;
 
+    private final Runnable autoUpdate = new Runnable() {
+        public void run() {
+            if (!isFinishing()) loadActive(false, true);
+        }
+    };
+
+    private final Runnable hideStatus = new Runnable() {
+        public void run() {
+            status.setVisibility(View.GONE);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        prefs = getSharedPreferences("tvplayer", MODE_PRIVATE);
 
-        loginPanel = findViewById(R.id.loginPanel);
-        listPanel = findViewById(R.id.listPanel);
-        progress = findViewById(R.id.progress);
+        drawer = findViewById(R.id.drawer);
+        catRail = findViewById(R.id.catRail);
+        drawerTitle = findViewById(R.id.drawerTitle);
+        header = findViewById(R.id.chHeader);
         status = findViewById(R.id.status);
-        chHeader = findViewById(R.id.chHeader);
-        hostEd = findViewById(R.id.host);
-        userEd = findViewById(R.id.user);
-        passEd = findViewById(R.id.pass);
-        m3uEd = findViewById(R.id.m3u);
+        sectionTitle = findViewById(R.id.sectionTitle);
+        progress = findViewById(R.id.progress);
         searchEd = findViewById(R.id.search);
         catRv = findViewById(R.id.cats);
         chRv = findViewById(R.id.channels);
@@ -80,26 +97,38 @@ public class MainActivity extends AppCompatActivity {
         catRv.setAdapter(catAdapter);
         chRv.setAdapter(chAdapter);
 
-        findViewById(R.id.btnXtream).setOnClickListener(new View.OnClickListener() {
+        findViewById(R.id.btnMenu).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                doXtream();
-            }
-        });
-        findViewById(R.id.btnM3u).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                doM3u();
-            }
-        });
-        findViewById(R.id.btnSettings).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                showLogin();
+                drawer.openDrawer(Gravity.START);
             }
         });
         findViewById(R.id.btnReload).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                reload();
+                loadActive(true, false);
             }
         });
+        findViewById(R.id.menuTv).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                setSection("tv");
+            }
+        });
+        findViewById(R.id.menuFav).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                setSection("fav");
+            }
+        });
+        findViewById(R.id.menuHist).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                setSection("hist");
+            }
+        });
+        findViewById(R.id.menuPlaylists).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                drawer.closeDrawer(Gravity.START);
+                startActivity(new Intent(MainActivity.this, PlaylistsActivity.class));
+            }
+        });
+
         searchEd.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -113,47 +142,60 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        String type = prefs.getString("type", "");
-        if (!type.isEmpty()) {
-            hostEd.setText(prefs.getString("host", ""));
-            userEd.setText(prefs.getString("user", ""));
-            passEd.setText(prefs.getString("pass", ""));
-            m3uEd.setText(prefs.getString("m3u", ""));
-            reload();
+        PlaylistStore.getPlaylists(this);
+        favorites = PlaylistStore.getFavorites(this);
+        history.clear();
+        history.addAll(PlaylistStore.getHistory(this));
+        active = PlaylistStore.getActive(this);
+        drawerTitle.setText(active.name);
+        section = "tv";
+        applyFilter();
+        loadActive(true, false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (drawer == null) return;
+        favorites = PlaylistStore.getFavorites(this);
+        history.clear();
+        history.addAll(PlaylistStore.getHistory(this));
+        Playlist now = PlaylistStore.getActive(this);
+        String sig = now.toJson().toString();
+        if (!sig.equals(loadedSig)) {
+            active = now;
+            setSection("tv");
+            loadActive(true, false);
         } else {
-            showLogin();
+            applyFilter();
+            scheduleAutoUpdate();
         }
     }
 
-    private void reload() {
-        String type = prefs.getString("type", "");
-        if ("xtream".equals(type)) {
-            connectXtream(prefs.getString("host", ""), prefs.getString("user", ""), prefs.getString("pass", ""), false);
-        } else if ("m3u".equals(type)) {
-            loadM3u(prefs.getString("m3u", ""), false);
-        } else {
-            showLogin();
-        }
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ui.removeCallbacks(autoUpdate);
     }
 
-    private void doXtream() {
-        String h = hostEd.getText().toString().trim();
-        String u = userEd.getText().toString().trim();
-        String p = passEd.getText().toString().trim();
-        if (h.isEmpty() || u.isEmpty() || p.isEmpty()) {
-            setStatus("Host, username, password din");
-            return;
-        }
-        connectXtream(h, u, p, true);
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        ui.removeCallbacks(autoUpdate);
+        ui.removeCallbacks(hideStatus);
     }
 
-    private void doM3u() {
-        String m = m3uEd.getText().toString().trim();
-        if (m.isEmpty()) {
-            setStatus("M3U URL din");
-            return;
+    private void setSection(String s) {
+        section = s;
+        selectedCat = "";
+        selectedCatName = "All";
+        if (drawer != null && drawer.isDrawerOpen(Gravity.START)) drawer.closeDrawer(Gravity.START);
+        if (catRail != null) catRail.setVisibility("tv".equals(s) ? View.VISIBLE : View.GONE);
+        if (sectionTitle != null && active != null) {
+            if ("tv".equals(s)) sectionTitle.setText(active.name);
+            else sectionTitle.setText("fav".equals(s) ? "Favorites" : "History");
         }
-        loadM3u(m, true);
+        applyFilter();
     }
 
     private void setBusy(boolean b) {
@@ -161,12 +203,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setStatus(String s) {
+        ui.removeCallbacks(hideStatus);
         if (s == null || s.isEmpty()) {
             status.setVisibility(View.GONE);
-        } else {
-            status.setText(s);
-            status.setVisibility(View.VISIBLE);
+            return;
         }
+        status.setText(s);
+        status.setVisibility(View.VISIBLE);
+        ui.postDelayed(hideStatus, 5000);
+    }
+
+    private String timeNow() {
+        return new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
     }
 
     private String normalizeHost(String h) {
@@ -176,81 +224,44 @@ public class MainActivity extends AppCompatActivity {
         return h;
     }
 
-    private void showLogin() {
-        loginPanel.setVisibility(View.VISIBLE);
-        listPanel.setVisibility(View.GONE);
-        setBusy(false);
+    private void scheduleAutoUpdate() {
+        ui.removeCallbacks(autoUpdate);
+        int min = active != null && active.intervalMin > 0 ? active.intervalMin : 5;
+        ui.postDelayed(autoUpdate, Math.max(1, min) * 60000L);
     }
 
-    private void showList() {
-        loginPanel.setVisibility(View.GONE);
-        listPanel.setVisibility(View.VISIBLE);
-    }
-
-    private void connectXtream(final String hostIn, final String user, final String pass, final boolean save) {
-        showList();
-        setBusy(true);
-        setStatus("Loading Xtream playlist...");
+    private void loadActive(final boolean showBusy, final boolean silent) {
+        final Playlist pl = PlaylistStore.getActive(this);
+        active = pl;
+        loadedSig = pl.toJson().toString();
+        drawerTitle.setText(pl.name);
+        if (sectionTitle != null) sectionTitle.setText("tv".equals(section) ? pl.name : sectionTitle.getText());
+        if (showBusy) {
+            setBusy(true);
+            setStatus("Loading " + pl.name + "...");
+        }
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    final String base = normalizeHost(hostIn);
-                    String encU = URLEncoder.encode(user, "UTF-8");
-                    String encP = URLEncoder.encode(pass, "UTF-8");
-                    String api = base + "/player_api.php?username=" + encU + "&password=" + encP;
-                    String resp = Http.get(api);
-                    JSONObject root = new JSONObject(resp);
-                    JSONObject info = root.optJSONObject("user_info");
-                    if (info != null && info.has("auth") && info.optInt("auth", 0) != 1) {
-                        throw new Exception("Login failed - username/password check koro");
-                    }
-                    final Map<String, String> catMap = new LinkedHashMap<>();
-                    String catsResp = Http.get(api + "&action=get_live_categories");
-                    JSONArray catsArr = new JSONArray(catsResp);
-                    for (int i = 0; i < catsArr.length(); i++) {
-                        JSONObject o = catsArr.getJSONObject(i);
-                        catMap.put(o.optString("category_id"), o.optString("category_name"));
-                    }
-                    String streamsResp = Http.get(api + "&action=get_live_streams");
-                    JSONArray streams = new JSONArray(streamsResp);
-                    final List<Channel> list = new ArrayList<>();
-                    for (int i = 0; i < streams.length(); i++) {
-                        JSONObject o = streams.getJSONObject(i);
-                        String id = o.optString("stream_id");
-                        String name = o.optString("name");
-                        String logo = o.optString("stream_icon");
-                        String cid = o.optString("category_id");
-                        String group = catMap.containsKey(cid) ? catMap.get(cid) : "";
-                        String url = base + "/live/" + encU + "/" + encP + "/" + id + ".m3u8";
-                        String fb = base + "/live/" + encU + "/" + encP + "/" + id + ".ts";
-                        list.add(new Channel(name, logo, group, url, fb));
-                    }
-                    if (save) {
-                        prefs.edit().putString("type", "xtream")
-                                .putString("host", base).putString("user", user).putString("pass", pass).apply();
-                    }
+                    final List<Channel> list = fetchChannels(pl);
+                    if (list.isEmpty()) throw new Exception("No channels found");
                     ui.post(new Runnable() {
                         public void run() {
                             setBusy(false);
                             allChannels.clear();
                             allChannels.addAll(list);
-                            cats.clear();
-                            cats.add(new String[]{"", "All"});
-                            for (Map.Entry<String, String> e : catMap.entrySet()) {
-                                cats.add(new String[]{e.getKey(), e.getValue()});
-                            }
-                            selectedCat = "";
-                            selectedCatName = "All";
-                            catAdapter.notifyDataSetChanged();
+                            rebuildCats();
                             applyFilter();
-                            setStatus(allChannels.size() + " channels loaded");
+                            setStatus(list.size() + " channels  -  updated " + timeNow());
+                            scheduleAutoUpdate();
                         }
                     });
                 } catch (final Throwable t) {
                     ui.post(new Runnable() {
                         public void run() {
                             setBusy(false);
-                            setStatus("Error: " + t.getMessage());
+                            setStatus((silent ? "Update failed: " : "Error: ") + t.getMessage());
+                            scheduleAutoUpdate();
                         }
                     });
                 }
@@ -258,68 +269,102 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    private void loadM3u(final String url, final boolean save) {
-        showList();
-        setBusy(true);
-        setStatus("Loading M3U...");
-        new Thread(new Runnable() {
-            public void run() {
-                try {
-                    String text = Http.get(url.trim());
-                    final List<Channel> list = M3UParser.parse(text);
-                    if (list.isEmpty()) throw new Exception("No channels found in M3U");
-                    if (save) prefs.edit().putString("type", "m3u").putString("m3u", url.trim()).apply();
-                    ui.post(new Runnable() {
-                        public void run() {
-                            setBusy(false);
-                            allChannels.clear();
-                            allChannels.addAll(list);
-                            cats.clear();
-                            cats.add(new String[]{"", "All"});
-                            Map<String, String> groups = new LinkedHashMap<>();
-                            for (Channel c : list) {
-                                if (c.group != null && !c.group.isEmpty() && !groups.containsKey(c.group)) {
-                                    groups.put(c.group, c.group);
-                                }
-                            }
-                            for (String g : groups.keySet()) cats.add(new String[]{g, g});
-                            selectedCat = "";
-                            selectedCatName = "All";
-                            catAdapter.notifyDataSetChanged();
-                            applyFilter();
-                            setStatus(allChannels.size() + " channels loaded");
-                        }
-                    });
-                } catch (final Throwable t) {
-                    ui.post(new Runnable() {
-                        public void run() {
-                            setBusy(false);
-                            setStatus("Error: " + t.getMessage());
-                        }
-                    });
-                }
+    private List<Channel> fetchChannels(Playlist pl) throws Exception {
+        if ("xtream".equals(pl.type)) return fetchXtream(pl);
+        String text = Http.get(pl.url.trim());
+        return M3UParser.parse(text);
+    }
+
+    private List<Channel> fetchXtream(Playlist pl) throws Exception {
+        String base = normalizeHost(pl.host);
+        String encU = URLEncoder.encode(pl.user, "UTF-8");
+        String encP = URLEncoder.encode(pl.pass, "UTF-8");
+        String api = base + "/player_api.php?username=" + encU + "&password=" + encP;
+        String resp = Http.get(api);
+        JSONObject root = new JSONObject(resp);
+        JSONObject info = root.optJSONObject("user_info");
+        if (info != null && info.has("auth") && info.optInt("auth", 0) != 1) {
+            throw new Exception("Login failed - check username/password");
+        }
+        Map<String, String> catMap = new LinkedHashMap<>();
+        JSONArray catsArr = new JSONArray(Http.get(api + "&action=get_live_categories"));
+        for (int i = 0; i < catsArr.length(); i++) {
+            JSONObject o = catsArr.getJSONObject(i);
+            catMap.put(o.optString("category_id"), o.optString("category_name"));
+        }
+        JSONArray streams = new JSONArray(Http.get(api + "&action=get_live_streams"));
+        List<Channel> list = new ArrayList<>();
+        for (int i = 0; i < streams.length(); i++) {
+            JSONObject o = streams.getJSONObject(i);
+            String id = o.optString("stream_id");
+            String name = o.optString("name");
+            String logo = o.optString("stream_icon");
+            String cid = o.optString("category_id");
+            String group = catMap.containsKey(cid) ? catMap.get(cid) : "";
+            String url = base + "/live/" + encU + "/" + encP + "/" + id + ".m3u8";
+            String fb = base + "/live/" + encU + "/" + encP + "/" + id + ".ts";
+            list.add(new Channel(name, logo, group, url, fb));
+        }
+        return list;
+    }
+
+    private void rebuildCats() {
+        cats.clear();
+        cats.add(new String[]{"", "All"});
+        Map<String, String> groups = new LinkedHashMap<>();
+        for (Channel c : allChannels) {
+            if (c.group != null && !c.group.isEmpty() && !groups.containsKey(c.group)) {
+                groups.put(c.group, c.group);
             }
-        }).start();
+        }
+        for (String g : groups.keySet()) cats.add(new String[]{g, g});
+        if (!selectedCat.isEmpty() && !groups.containsKey(selectedCat)) {
+            selectedCat = "";
+            selectedCatName = "All";
+        }
+        catAdapter.notifyDataSetChanged();
     }
 
     private void applyFilter() {
         shown.clear();
-        for (Channel c : allChannels) {
-            if (!selectedCat.isEmpty() && !selectedCat.equals(c.group)) continue;
-            if (!query.isEmpty() && !c.name.toLowerCase().contains(query)) continue;
-            shown.add(c);
+        if ("fav".equals(section)) {
+            for (Channel c : allChannels) {
+                if (favorites.contains(c.url)) shown.add(c);
+            }
+        } else if ("hist".equals(section)) {
+            shown.addAll(history);
+        } else {
+            for (Channel c : allChannels) {
+                if (!selectedCat.isEmpty() && !selectedCat.equals(c.group)) continue;
+                if (!query.isEmpty() && !c.name.toLowerCase().contains(query)) continue;
+                shown.add(c);
+            }
         }
-        if (chHeader != null) {
-            chHeader.setText(selectedCatName + "  -  " + shown.size() + " channels");
+        if (header != null) {
+            String label = "tv".equals(section) ? selectedCatName
+                    : ("fav".equals(section) ? "Favorites" : "History");
+            header.setText(label + "  -  " + shown.size() + " channels");
         }
         chAdapter.notifyDataSetChanged();
     }
 
     private void openPlayer(int index) {
+        Channel c = shown.get(index);
+        PlaylistStore.addHistory(this, c);
+        history.clear();
+        history.addAll(PlaylistStore.getHistory(this));
         Store.playList = new ArrayList<>(shown);
         Intent i = new Intent(this, PlayerActivity.class);
         i.putExtra("index", index);
         startActivity(i);
+    }
+
+    private void toggleFavorite(Channel c, int pos) {
+        if (favorites.contains(c.url)) favorites.remove(c.url);
+        else favorites.add(c.url);
+        PlaylistStore.saveFavorites(this, favorites);
+        if ("fav".equals(section)) applyFilter();
+        else chAdapter.notifyItemChanged(pos);
     }
 
     private class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
@@ -361,12 +406,14 @@ public class MainActivity extends AppCompatActivity {
         class VH extends RecyclerView.ViewHolder {
             TextView name;
             TextView num;
+            TextView star;
             ImageView logo;
 
             VH(View v) {
                 super(v);
                 name = v.findViewById(R.id.chName);
                 num = v.findViewById(R.id.chNum);
+                star = v.findViewById(R.id.chStar);
                 logo = v.findViewById(R.id.chLogo);
             }
         }
@@ -381,6 +428,15 @@ public class MainActivity extends AppCompatActivity {
             final Channel c = shown.get(pos);
             h.num.setText(String.valueOf(pos + 1));
             h.name.setText(c.name);
+            boolean fav = favorites.contains(c.url);
+            h.star.setText("★");
+            h.star.setTextColor(ContextCompat.getColor(MainActivity.this,
+                    fav ? R.color.accent : R.color.subtext));
+            h.star.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    toggleFavorite(c, pos);
+                }
+            });
             h.logo.setTag(null);
             if (c.logo != null && !c.logo.isEmpty()) {
                 ImageLoader.load(h.logo, c.logo);
