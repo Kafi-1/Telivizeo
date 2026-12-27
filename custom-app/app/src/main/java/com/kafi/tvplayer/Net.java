@@ -15,7 +15,8 @@ public class Net {
                             .connectTimeout(20, TimeUnit.SECONDS)
                             .readTimeout(30, TimeUnit.SECONDS)
                             .writeTimeout(30, TimeUnit.SECONDS)
-                            .retryOnConnectionFailure(true)
+                            .followRedirects(true)
+                            .followSslRedirects(true)
                             .build();
                 }
             }

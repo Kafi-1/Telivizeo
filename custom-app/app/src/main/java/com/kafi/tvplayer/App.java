@@ -7,16 +7,11 @@ import android.util.Log;
 
 import androidx.multidex.MultiDex;
 
-import org.conscrypt.Conscrypt;
-
 import java.io.File;
 import java.io.FileWriter;
-import java.security.Security;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
-
-import javax.net.ssl.HttpsURLConnection;
 
 public class App extends Application {
     private static final String TAG = "App";
@@ -45,16 +40,6 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         installCrashHandler();
-        try {
-            Security.insertProviderAt(Conscrypt.newProvider(), 1);
-        } catch (Throwable e) {
-            Log.e(TAG, "Conscrypt init failed", e);
-        }
-        try {
-            HttpsURLConnection.setDefaultSSLSocketFactory(Tls.get());
-        } catch (Throwable e) {
-            Log.e(TAG, "TLS init failed", e);
-        }
     }
 
     private void installCrashHandler() {
