@@ -6,7 +6,7 @@ import java.util.Map;
 public final class NetworkConfig {
     public static final int CONNECT_TIMEOUT_MS = 15000;
     public static final int READ_TIMEOUT_MS = 20000;
-    public static final String DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android) TVPlayer/2.0";
+    public static final String DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android) TVPlayer";
 
     private NetworkConfig() {
     }

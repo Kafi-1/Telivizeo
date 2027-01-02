@@ -35,6 +35,7 @@ import java.util.List;
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerActivity extends AppCompatActivity {
     private static final int MAX_RETRIES = 3;
+    private static final int LIVE_MAX_RETRIES = 5;
     private static final int[] ASPECT_MODES = {
             AspectRatioFrameLayout.RESIZE_MODE_FIT,
             AspectRatioFrameLayout.RESIZE_MODE_FILL,
@@ -53,8 +54,15 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean wasPlaying = false;
     private int retryCount = 0;
     private int aspectIndex = 0;
+    private boolean isLive = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final PlaybackDiagnostics diagnostics = new PlaybackDiagnostics();
+
+    private final Runnable resetRetries = new Runnable() {
+        public void run() {
+            retryCount = 0;
+        }
+    };
 
     private final Runnable retryTask = new Runnable() {
         public void run() {
@@ -66,7 +74,13 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void onPlaybackStateChanged(int playbackState) {
             diagnostics.onStateChanged(playbackState);
-            if (playbackState == Player.STATE_READY) retryCount = 0;
+            if (playbackState == Player.STATE_READY) {
+                // Reset the retry budget only after a stable playback period.
+                handler.removeCallbacks(resetRetries);
+                handler.postDelayed(resetRetries, 20000L);
+            } else {
+                handler.removeCallbacks(resetRetries);
+            }
         }
 
         @Override
@@ -119,6 +133,7 @@ public class PlayerActivity extends AppCompatActivity {
             subView.setText(g + "  \u2022  CH " + (index + 1) + "/" + list.size());
         }
         PlaybackProfile profile = PlaybackProfile.forChannel(c);
+        isLive = profile == PlaybackProfile.LIVE_LOW_LATENCY;
         ExoPlayer p = engine.applyProfile(profile);
         if (p != player) {
             if (player != null) player.removeListener(playerListener);
@@ -128,7 +143,7 @@ public class PlayerActivity extends AppCompatActivity {
             engine.session();
         }
         diagnostics.onPrepareRequested(profile);
-        MediaSource source = SourceResolver.resolve(this, engine, c, useFallback);
+        MediaSource source = SourceResolver.resolve(this, engine, c, useFallback, profile);
         player.setMediaSource(source);
         player.prepare();
         player.play();
@@ -146,10 +161,14 @@ public class PlayerActivity extends AppCompatActivity {
             playCurrent(true);
             return;
         }
-        if (r.retryable && retryCount < MAX_RETRIES) {
+        int maxRetries = isLive ? LIVE_MAX_RETRIES : MAX_RETRIES;
+        boolean canRetry = r.retryable || (isLive && !r.message.startsWith("Authentication"));
+        if (canRetry && retryCount < maxRetries) {
             retryCount++;
-            long delay = r.retryDelayMs > 0 ? Math.min(r.retryDelayMs * retryCount, 15000L) : 3000L * retryCount;
-            Toast.makeText(this, r.message + " (attempt " + retryCount + "/" + MAX_RETRIES + ")", Toast.LENGTH_SHORT).show();
+            long delay = r.retryDelayMs > 0
+                    ? Math.min(r.retryDelayMs * retryCount, 15000L)
+                    : Math.min(2000L * retryCount, 10000L);
+            Toast.makeText(this, r.message + " (attempt " + retryCount + "/" + maxRetries + ")", Toast.LENGTH_SHORT).show();
             handler.removeCallbacks(retryTask);
             handler.postDelayed(retryTask, delay);
             return;
@@ -240,6 +259,7 @@ public class PlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacks(retryTask);
+        handler.removeCallbacks(resetRetries);
         if (player != null) {
             player.removeListener(playerListener);
             playerView.setPlayer(null);

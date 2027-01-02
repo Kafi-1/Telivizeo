@@ -25,7 +25,8 @@ public final class SourceResolver {
         return c.url == null ? "" : c.url;
     }
 
-    public static MediaSource resolve(Context ctx, PlaybackEngine engine, Channel c, boolean useFallback) {
+    public static MediaSource resolve(Context ctx, PlaybackEngine engine, Channel c, boolean useFallback,
+                                      PlaybackProfile profile) {
         String url = normalizeUri(activeUrl(c, useFallback));
 
         MediaMetadata metadata = new MediaMetadata.Builder()
@@ -53,7 +54,9 @@ public final class SourceResolver {
         }
         if (!subs.isEmpty()) item.setSubtitleConfigurations(subs);
 
-        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(engine.dataSourceFor(c));
+        // Never cache live streams (stale segments/playlists break live playback).
+        boolean enableCache = profile == PlaybackProfile.BALANCED || profile == PlaybackProfile.STABLE_STREAMING;
+        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(engine.dataSourceFor(c, enableCache));
         return factory.createMediaSource(item.build());
     }
 

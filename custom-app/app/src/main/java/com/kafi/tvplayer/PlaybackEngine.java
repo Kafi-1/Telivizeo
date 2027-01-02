@@ -20,7 +20,8 @@ public final class PlaybackEngine {
     private final boolean lowRam;
     private ExoPlayer player;
     private MediaSession session;
-    private DataSource.Factory sharedDataSource;
+    private DataSource.Factory sharedDirectDataSource;
+    private DataSource.Factory sharedCachedDataSource;
     private PlaybackProfile currentProfile = PlaybackProfile.BALANCED;
 
     private PlaybackEngine(Context appContext) {
@@ -67,15 +68,24 @@ public final class PlaybackEngine {
     }
 
     public synchronized DataSource.Factory sharedDataSource() {
-        if (sharedDataSource == null) {
-            sharedDataSource = CacheManager.dataSource(appContext, null, NetworkConfig.headers(null, null));
+        if (sharedDirectDataSource == null) {
+            sharedDirectDataSource = CacheManager.dataSource(appContext, null, NetworkConfig.headers(null, null), false);
         }
-        return sharedDataSource;
+        return sharedDirectDataSource;
     }
 
-    public DataSource.Factory dataSourceFor(Channel c) {
-        if (c.userAgent.isEmpty() && c.referer.isEmpty() && c.cookie.isEmpty()) return sharedDataSource();
-        return CacheManager.dataSource(appContext, c.userAgent, NetworkConfig.headers(c.referer, c.cookie));
+    public DataSource.Factory dataSourceFor(Channel c, boolean enableCache) {
+        boolean custom = !(c.userAgent.isEmpty() && c.referer.isEmpty() && c.cookie.isEmpty());
+        if (!custom) {
+            if (!enableCache) return sharedDataSource();
+            synchronized (this) {
+                if (sharedCachedDataSource == null) {
+                    sharedCachedDataSource = CacheManager.dataSource(appContext, null, NetworkConfig.headers(null, null), true);
+                }
+                return sharedCachedDataSource;
+            }
+        }
+        return CacheManager.dataSource(appContext, c.userAgent, NetworkConfig.headers(c.referer, c.cookie), enableCache);
     }
 
     // MediaSession exposes the player to system media buttons / external controllers.

@@ -13,7 +13,7 @@ public final class BufferManager {
         switch (profile) {
             case LIVE_LOW_LATENCY:
                 return new DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(4000, lowRam ? 9000 : 15000, 600, 1200)
+                        .setBufferDurationsMs(5000, lowRam ? 12000 : 20000, 800, 1500)
                         .setPrioritizeTimeOverSizeThresholds(false)
                         .build();
             case LOCAL_MEDIA:

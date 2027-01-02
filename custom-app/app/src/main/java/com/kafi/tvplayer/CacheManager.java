@@ -40,7 +40,8 @@ public final class CacheManager {
         return cache;
     }
 
-    public static DataSource.Factory dataSource(Context ctx, String userAgent, Map<String, String> headers) {
+    public static DataSource.Factory dataSource(Context ctx, String userAgent, Map<String, String> headers,
+                                                boolean enableCache) {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(NetworkConfig.userAgent(userAgent))
                 .setConnectTimeoutMs(NetworkConfig.CONNECT_TIMEOUT_MS)
@@ -49,14 +50,16 @@ public final class CacheManager {
                 .setDefaultRequestProperties(headers);
 
         DataSource.Factory network = http;
-        SimpleCache c = cacheOrNull(ctx);
-        if (c != null) {
-            network = new CacheDataSource.Factory()
-                    .setCache(c)
-                    .setUpstreamDataSourceFactory(http)
-                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+        if (enableCache) {
+            SimpleCache c = cacheOrNull(ctx);
+            if (c != null) {
+                network = new CacheDataSource.Factory()
+                        .setCache(c)
+                        .setUpstreamDataSourceFactory(http)
+                        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+            }
         }
-        // DefaultDataSource routes http(s) through cache + custom http factory,
+        // DefaultDataSource routes http(s) through network (optionally cached),
         // and file/content/assets to local data sources.
         return new DefaultDataSource.Factory(ctx, network);
     }
