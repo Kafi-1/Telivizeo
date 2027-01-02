@@ -26,6 +26,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
 import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -304,8 +308,26 @@ public class MainActivity extends AppCompatActivity {
 
     private List<Channel> fetchChannels(Playlist pl) throws Exception {
         if ("xtream".equals(pl.type)) return fetchXtream(pl);
-        String text = Http.get(pl.url.trim());
-        return M3UParser.parse(text);
+        return M3UParser.parse(readPlaylistSource(pl.url.trim()));
+    }
+
+    private static String readPlaylistSource(String src) throws Exception {
+        String path = src;
+        if (path.startsWith("file://")) path = path.substring("file://".length());
+        if (path.startsWith("/")) {
+            File f = new File(path);
+            if (!f.exists()) throw new Exception("Playlist file not found: " + path);
+            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            try {
+                String line;
+                while ((line = r.readLine()) != null) sb.append(line).append('\n');
+            } finally {
+                r.close();
+            }
+            return sb.toString();
+        }
+        return Http.get(src);
     }
 
     private List<Channel> fetchXtream(Playlist pl) throws Exception {
@@ -337,6 +359,30 @@ public class MainActivity extends AppCompatActivity {
             String url = base + "/live/" + encU + "/" + encP + "/" + id + ".m3u8";
             String fb = base + "/live/" + encU + "/" + encP + "/" + id + ".ts";
             list.add(new Channel(name, logo, group, url, fb));
+        }
+        // VOD (best effort - never breaks live TV if provider does not offer it)
+        try {
+            Map<String, String> vodCats = new LinkedHashMap<>();
+            JSONArray vc = new JSONArray(Http.get(api + "&action=get_vod_categories"));
+            for (int i = 0; i < vc.length(); i++) {
+                JSONObject o = vc.getJSONObject(i);
+                vodCats.put(o.optString("category_id"), o.optString("category_name"));
+            }
+            JSONArray vodStreams = new JSONArray(Http.get(api + "&action=get_vod_streams"));
+            for (int i = 0; i < vodStreams.length(); i++) {
+                JSONObject o = vodStreams.getJSONObject(i);
+                String id = o.optString("stream_id");
+                String name = o.optString("name");
+                String logo = o.optString("stream_icon");
+                String cid = o.optString("category_id");
+                String ext = o.optString("container_extension", "mp4");
+                if (ext == null || ext.isEmpty()) ext = "mp4";
+                String group = vodCats.containsKey(cid) ? vodCats.get(cid) : "VOD";
+                String vurl = base + "/movie/" + encU + "/" + encP + "/" + id + "." + ext;
+                list.add(new Channel(name, logo, group, vurl, null));
+            }
+        } catch (Throwable ignored) {
+            // VOD is optional
         }
         return list;
     }

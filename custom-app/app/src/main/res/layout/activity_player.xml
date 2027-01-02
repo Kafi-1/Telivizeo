@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@android:color/black">
 
-    <com.google.android.exoplayer2.ui.PlayerView
+    <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -63,7 +63,7 @@
         android:paddingTop="8dp"
         android:paddingBottom="8dp"
         android:background="@drawable/title_bg"
-        android:text="OK: Show / hide controls     CH+ / CH-: Change channel"
+        android:text="OK: Controls   CH+/CH-: Zapped   MENU: Tracks   INFO: Diagnostics"
         android:textColor="#C9D0D9"
         android:textSize="12sp" />
 </FrameLayout>

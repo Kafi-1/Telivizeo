@@ -1,6 +1,10 @@
 package com.kafi.tvplayer;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class Channel {
     public final String name;
@@ -8,6 +12,14 @@ public class Channel {
     public final String group;
     public final String url;
     public final String fallbackUrl;
+
+    // Optional per-entry settings (M3U #EXTVLCOPT / #KODIPROP, DRM, external subtitles)
+    public String userAgent = "";
+    public String referer = "";
+    public String cookie = "";
+    public String licenseUrl = "";
+    public String licenseHeaders = "";
+    public final List<String[]> externalSubtitles = new ArrayList<>(); // {url, label}
 
     public Channel(String name, String logo, String group, String url, String fallbackUrl) {
         this.name = name == null ? "" : name;
@@ -25,6 +37,21 @@ public class Channel {
             o.put("group", group);
             o.put("url", url);
             o.put("fallbackUrl", fallbackUrl == null ? "" : fallbackUrl);
+            o.put("userAgent", userAgent == null ? "" : userAgent);
+            o.put("referer", referer == null ? "" : referer);
+            o.put("cookie", cookie == null ? "" : cookie);
+            o.put("licenseUrl", licenseUrl == null ? "" : licenseUrl);
+            o.put("licenseHeaders", licenseHeaders == null ? "" : licenseHeaders);
+            if (!externalSubtitles.isEmpty()) {
+                JSONArray subs = new JSONArray();
+                for (String[] s : externalSubtitles) {
+                    JSONArray pair = new JSONArray();
+                    pair.put(s.length > 0 && s[0] != null ? s[0] : "");
+                    pair.put(s.length > 1 && s[1] != null ? s[1] : "");
+                    subs.put(pair);
+                }
+                o.put("externalSubtitles", subs);
+            }
             return o;
         } catch (Exception e) {
             return new JSONObject();
@@ -33,7 +60,22 @@ public class Channel {
 
     public static Channel fromJson(JSONObject o) {
         String fb = o.optString("fallbackUrl", "");
-        return new Channel(o.optString("name", ""), o.optString("logo", ""),
+        Channel c = new Channel(o.optString("name", ""), o.optString("logo", ""),
                 o.optString("group", ""), o.optString("url", ""), fb.isEmpty() ? null : fb);
+        c.userAgent = o.optString("userAgent", "");
+        c.referer = o.optString("referer", "");
+        c.cookie = o.optString("cookie", "");
+        c.licenseUrl = o.optString("licenseUrl", "");
+        c.licenseHeaders = o.optString("licenseHeaders", "");
+        JSONArray subs = o.optJSONArray("externalSubtitles");
+        if (subs != null) {
+            for (int i = 0; i < subs.length(); i++) {
+                JSONArray pair = subs.optJSONArray(i);
+                if (pair != null && pair.length() > 0) {
+                    c.externalSubtitles.add(new String[]{pair.optString(0, ""), pair.optString(1, "")});
+                }
+            }
+        }
+        return c;
     }
 }

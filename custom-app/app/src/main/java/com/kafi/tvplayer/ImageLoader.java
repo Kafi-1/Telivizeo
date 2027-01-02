@@ -32,7 +32,10 @@ public class ImageLoader {
                 iv.setImageBitmap(b);
                 return;
             }
-            iv.setTag(key);
+            if (!key.equals(iv.getTag())) {
+                iv.setImageDrawable(null);
+                iv.setTag(key);
+            }
             pool.execute(new Runnable() {
                 public void run() {
                     Response resp = null;
