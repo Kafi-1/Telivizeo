@@ -53,7 +53,6 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean wasPlaying = false;
     private int retryCount = 0;
     private int aspectIndex = 0;
-    private PlaybackProfile currentProfile = PlaybackProfile.BALANCED;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final PlaybackDiagnostics diagnostics = new PlaybackDiagnostics();
 
@@ -120,9 +119,13 @@ public class PlayerActivity extends AppCompatActivity {
             subView.setText(g + "  \u2022  CH " + (index + 1) + "/" + list.size());
         }
         PlaybackProfile profile = PlaybackProfile.forChannel(c);
-        if (profile != currentProfile) {
-            engine.applyProfile(profile);
-            currentProfile = profile;
+        ExoPlayer p = engine.applyProfile(profile);
+        if (p != player) {
+            if (player != null) player.removeListener(playerListener);
+            player = p;
+            playerView.setPlayer(player);
+            player.addListener(playerListener);
+            engine.session();
         }
         diagnostics.onPrepareRequested(profile);
         MediaSource source = SourceResolver.resolve(this, engine, c, useFallback);
@@ -290,7 +293,7 @@ public class PlayerActivity extends AppCompatActivity {
         Tracks tracks = player == null ? null : player.getCurrentTracks();
         if (tracks == null) return out;
         for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() == type && g.length() > 0) out.add(g);
+            if (g.getType() == type && g.length > 0) out.add(g);
         }
         return out;
     }
@@ -300,7 +303,7 @@ public class PlayerActivity extends AppCompatActivity {
         String base = (f.label != null && !f.label.isEmpty()) ? f.label
                 : ((f.language != null && !f.language.isEmpty()) ? f.language : f.sampleMimeType);
         if (base == null || base.isEmpty()) base = "Track " + (i + 1);
-        if (!g.isSupported(i)) base += " (unsupported)";
+        if (!g.isTrackSupported(i)) base += " (unsupported)";
         return base;
     }
 
@@ -317,8 +320,8 @@ public class PlayerActivity extends AppCompatActivity {
         final List<String> labels = new ArrayList<>();
         labels.add("Auto");
         for (Tracks.Group g : groups) {
-            for (int i = 0; i < g.length(); i++) {
-                labels.add((g.isSelected(i) ? "\u2713 " : "") + trackLabel(g, i));
+            for (int i = 0; i < g.length; i++) {
+                labels.add((g.isTrackSelected(i) ? "\u2713 " : "") + trackLabel(g, i));
             }
         }
         new AlertDialog.Builder(this)
@@ -330,11 +333,11 @@ public class PlayerActivity extends AppCompatActivity {
                         if (which > 0) {
                             int k = which - 1;
                             for (Tracks.Group g : groups) {
-                                if (k < g.length()) {
+                                if (k < g.length) {
                                     p.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), k));
                                     break;
                                 }
-                                k -= g.length();
+                                k -= g.length;
                             }
                         }
                         player.setTrackSelectionParameters(p.build());
@@ -348,8 +351,8 @@ public class PlayerActivity extends AppCompatActivity {
         final List<String> labels = new ArrayList<>();
         labels.add("Auto");
         for (Tracks.Group g : groups) {
-            for (int i = 0; i < g.length(); i++) {
-                labels.add((g.isSelected(i) ? "\u2713 " : "") + qualityLabel(g, i));
+            for (int i = 0; i < g.length; i++) {
+                labels.add((g.isTrackSelected(i) ? "\u2713 " : "") + qualityLabel(g, i));
             }
         }
         new AlertDialog.Builder(this)
@@ -361,11 +364,11 @@ public class PlayerActivity extends AppCompatActivity {
                         if (which > 0) {
                             int k = which - 1;
                             for (Tracks.Group g : groups) {
-                                if (k < g.length()) {
+                                if (k < g.length) {
                                     p.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), k));
                                     break;
                                 }
-                                k -= g.length();
+                                k -= g.length;
                             }
                         }
                         player.setTrackSelectionParameters(p.build());
@@ -393,8 +396,8 @@ public class PlayerActivity extends AppCompatActivity {
         labels.add("Off");
         int count = 0;
         for (Tracks.Group g : groups) {
-            for (int i = 0; i < g.length(); i++) {
-                labels.add((g.isSelected(i) ? "\u2713 " : "") + trackLabel(g, i));
+            for (int i = 0; i < g.length; i++) {
+                labels.add((g.isTrackSelected(i) ? "\u2713 " : "") + trackLabel(g, i));
                 count++;
             }
         }
@@ -422,11 +425,11 @@ public class PlayerActivity extends AppCompatActivity {
                                     .clearOverridesOfType(C.TRACK_TYPE_TEXT);
                             int k = which - 1;
                             for (Tracks.Group g : groups) {
-                                if (k < g.length()) {
+                                if (k < g.length) {
                                     p.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), k));
                                     break;
                                 }
-                                k -= g.length();
+                                k -= g.length;
                             }
                             player.setTrackSelectionParameters(p.build());
                         } else if (which == idxSizeUp) {

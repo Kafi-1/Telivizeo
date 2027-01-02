@@ -21,6 +21,7 @@ public final class PlaybackEngine {
     private ExoPlayer player;
     private MediaSession session;
     private DataSource.Factory sharedDataSource;
+    private PlaybackProfile currentProfile = PlaybackProfile.BALANCED;
 
     private PlaybackEngine(Context appContext) {
         this.appContext = appContext;
@@ -44,20 +45,25 @@ public final class PlaybackEngine {
             AudioAttributes audioAttributes = new AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .setHandleAudioBecomingNoisy(true)
                     .build();
             player = new ExoPlayer.Builder(appContext)
                     .setRenderersFactory(renderersFactory)
                     .setMediaSourceFactory(mediaSourceFactory)
                     .setAudioAttributes(audioAttributes, true)
-                    .setLoadControl(BufferManager.forProfile(PlaybackProfile.BALANCED, lowRam))
+                    .setLoadControl(BufferManager.forProfile(currentProfile, lowRam))
                     .build();
         }
         return player;
     }
 
-    public synchronized void applyProfile(PlaybackProfile profile) {
-        player().setLoadControl(BufferManager.forProfile(profile, lowRam));
+    // Switches the buffering profile. LoadControl cannot be swapped on a live ExoPlayer in
+    // Media3 1.1.1, so the shared player is rebuilt only when the profile actually changes
+    // (live <-> vod <-> local), which is rare. Returns the active player instance.
+    public synchronized ExoPlayer applyProfile(PlaybackProfile profile) {
+        if (player != null && profile == currentProfile) return player;
+        currentProfile = profile;
+        release();
+        return player();
     }
 
     public synchronized DataSource.Factory sharedDataSource() {

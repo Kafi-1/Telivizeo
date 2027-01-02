@@ -29,7 +29,7 @@ public final class PlaybackErrorHandler {
 
     public static Result classify(PlaybackException error) {
         int http = httpStatus(error);
-        int code = error != null ? error.getErrorCode() : 0;
+        int code = error != null ? error.errorCode : 0;
 
         if (http == 401 || http == 403) {
             return new Result("Authentication/permission error (HTTP " + http + "). Check playlist URL or account.", false, false, 0);

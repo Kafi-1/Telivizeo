@@ -61,13 +61,13 @@ public final class PlaybackDiagnostics {
             if (dur > 0 && dur != C.TIME_UNSET) sb.append("/").append(dur / 1000).append("s");
             sb.append("\nBuffered: ").append(player.getTotalBufferedDuration() / 1000).append("s");
 
-            Format v = player.getVideoFormat();
+            Format v = selectedFormat(player, C.TRACK_TYPE_VIDEO);
             if (v != null) {
                 sb.append("\nVideo: ").append(describeFormat(v));
                 String vMime = decoderMime(v);
                 sb.append("\nVideo decoders: ").append(join(DecoderManager.decodersFor(vMime)));
             }
-            Format a = player.getAudioFormat();
+            Format a = selectedFormat(player, C.TRACK_TYPE_AUDIO);
             if (a != null) {
                 sb.append("\nAudio: ").append(describeFormat(a));
                 String aMime = decoderMime(a);
@@ -81,6 +81,18 @@ public final class PlaybackDiagnostics {
                 ? "supported (" + DrmManager.widevineSecurityLevel() + ")" : "not supported");
         if (!lastError.isEmpty()) sb.append("\nLast error: ").append(lastError);
         return sb.toString();
+    }
+
+    private static Format selectedFormat(Player player, int trackType) {
+        Tracks tracks = player == null ? null : player.getCurrentTracks();
+        if (tracks == null) return null;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != trackType) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (g.isTrackSelected(i)) return g.getTrackFormat(i);
+            }
+        }
+        return null;
     }
 
     private static String stateName(int state) {
