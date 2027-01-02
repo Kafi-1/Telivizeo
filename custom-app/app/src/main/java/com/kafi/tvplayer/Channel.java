@@ -10,8 +10,8 @@ public class Channel {
     public final String name;
     public final String logo;
     public final String group;
-    public final String url;
-    public final String fallbackUrl;
+    public String url;
+    public String fallbackUrl;
 
     // Optional per-entry settings (M3U #EXTVLCOPT / #KODIPROP, DRM, external subtitles)
     public String userAgent = "";
@@ -20,6 +20,11 @@ public class Channel {
     public String licenseUrl = "";
     public String licenseHeaders = "";
     public final List<String[]> externalSubtitles = new ArrayList<>(); // {url, label}
+
+    // Stable identity that survives expiring stream tokens in the URL.
+    public String stableKey() {
+        return name.trim().toLowerCase(java.util.Locale.US) + "|" + group.trim().toLowerCase(java.util.Locale.US);
+    }
 
     public Channel(String name, String logo, String group, String url, String fallbackUrl) {
         this.name = name == null ? "" : name;

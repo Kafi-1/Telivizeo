@@ -1,6 +1,9 @@
 package com.kafi.tvplayer;
 
+import org.json.JSONObject;
+
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,6 +23,8 @@ public class M3UParser {
         String curUa = "";
         String curRef = "";
         String curCookie = "";
+        String curLicense = "";
+        String curLicenseHeaders = "";
         for (String raw : lines) {
             String line = raw.trim();
             if (line.isEmpty()) continue;
@@ -48,8 +53,48 @@ public class M3UParser {
                 } else if (lower.startsWith("http-cookie=")) {
                     curCookie = opt.substring("http-cookie=".length()).trim();
                 }
+            } else if (line.startsWith("#EXTHTTP:")) {
+                String json = line.substring("#EXTHTTP:".length()).trim();
+                try {
+                    JSONObject o = new JSONObject(json);
+                    Iterator<String> it = o.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        String v = o.optString(k, "");
+                        if (v.isEmpty()) continue;
+                        String kl = k.toLowerCase();
+                        if (kl.equals("user-agent") || kl.equals("user_agent")) curUa = v;
+                        else if (kl.equals("referer") || kl.equals("referrer")) curRef = v;
+                        else if (kl.equals("cookie")) curCookie = v;
+                    }
+                } catch (Exception ignored) {
+                }
+            } else if (line.startsWith("#KODIPROP:")) {
+                String prop = line.substring("#KODIPROP:".length()).trim();
+                String lower = prop.toLowerCase();
+                if (lower.startsWith("inputstream.adaptive.license_key=")) {
+                    String val = prop.substring("inputstream.adaptive.license_key=".length()).trim();
+                    String[] parts = val.split("\\|");
+                    if (parts.length > 0) {
+                        String u = parts[0].trim();
+                        if (u.startsWith("http://") || u.startsWith("https://")) {
+                            curLicense = u;
+                            StringBuilder hb = new StringBuilder();
+                            for (int i = 1; i < parts.length; i++) {
+                                String p = parts[i].trim();
+                                if (p.isEmpty() || p.contains(":")) {
+                                    if (p.contains(":")) {
+                                        if (hb.length() > 0) hb.append('|');
+                                        hb.append(p);
+                                    }
+                                }
+                            }
+                            curLicenseHeaders = hb.toString();
+                        }
+                    }
+                }
             } else if (line.startsWith("#")) {
-                // skip other directives (#EXTM3U, #KODIPROP, comments)
+                // skip other directives (#EXTM3U, comments)
             } else if (line.contains("://") || line.startsWith("/")) {
                 Channel ch = (curName != null)
                         ? new Channel(curName, curLogo, curGroup, line, null)
@@ -57,6 +102,8 @@ public class M3UParser {
                 ch.userAgent = curUa;
                 ch.referer = curRef;
                 ch.cookie = curCookie;
+                ch.licenseUrl = curLicense;
+                ch.licenseHeaders = curLicenseHeaders;
                 list.add(ch);
                 curName = null;
                 curLogo = "";
@@ -64,6 +111,8 @@ public class M3UParser {
                 curUa = "";
                 curRef = "";
                 curCookie = "";
+                curLicense = "";
+                curLicenseHeaders = "";
             }
         }
         return list;

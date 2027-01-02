@@ -95,8 +95,9 @@ public class PlaylistStore {
         List<Channel> list = getHistory(c);
         List<Channel> next = new ArrayList<>();
         next.add(ch);
+        String key = ch.stableKey();
         for (Channel x : list) {
-            if (!x.url.equals(ch.url) && next.size() < 50) next.add(x);
+            if (!x.stableKey().equals(key) && next.size() < 50) next.add(x);
         }
         JSONArray a = new JSONArray();
         for (Channel x : next) a.put(x.toJson());

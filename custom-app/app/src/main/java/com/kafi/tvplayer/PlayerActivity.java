@@ -1,13 +1,13 @@
 package com.kafi.tvplayer;
 
-import android.app.PictureInPictureParams;
 import android.content.DialogInterface;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Rational;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -47,20 +47,29 @@ public class PlayerActivity extends AppCompatActivity {
     private PlayerView playerView;
     private TextView titleView;
     private TextView subView;
+    private View titleOverlay;
     private List<Channel> list;
     private int index;
     private boolean useFallback = false;
-    private boolean controllerVisible = true;
     private boolean wasPlaying = false;
     private int retryCount = 0;
+    private int refreshCount = 0;
+    private boolean refreshing = false;
     private int aspectIndex = 0;
     private boolean isLive = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final PlaybackDiagnostics diagnostics = new PlaybackDiagnostics();
 
+    private final Runnable hideTitle = new Runnable() {
+        public void run() {
+            if (titleOverlay != null && !isInPip()) titleOverlay.setVisibility(View.GONE);
+        }
+    };
+
     private final Runnable resetRetries = new Runnable() {
         public void run() {
             retryCount = 0;
+            refreshCount = 0;
         }
     };
 
@@ -103,6 +112,7 @@ public class PlayerActivity extends AppCompatActivity {
         playerView = findViewById(R.id.playerView);
         titleView = findViewById(R.id.playerTitle);
         subView = findViewById(R.id.playerSub);
+        titleOverlay = findViewById(R.id.titleOverlay);
         list = Store.playList;
         index = getIntent().getIntExtra("index", 0);
         if (list == null || list.isEmpty()) {
@@ -125,12 +135,18 @@ public class PlayerActivity extends AppCompatActivity {
         if (!fromRetry) {
             handler.removeCallbacks(retryTask);
             retryCount = 0;
+            refreshCount = 0;
         }
         Channel c = list.get(index);
         titleView.setText(c.name);
         if (subView != null) {
             String g = (c.group == null || c.group.isEmpty()) ? "Live TV" : c.group;
             subView.setText(g + "  \u2022  CH " + (index + 1) + "/" + list.size());
+        }
+        if (titleOverlay != null) {
+            titleOverlay.setVisibility(View.VISIBLE);
+            handler.removeCallbacks(hideTitle);
+            handler.postDelayed(hideTitle, 5000L);
         }
         PlaybackProfile profile = PlaybackProfile.forChannel(c);
         isLive = profile == PlaybackProfile.LIVE_LOW_LATENCY;
@@ -156,13 +172,17 @@ public class PlayerActivity extends AppCompatActivity {
         Channel c = list.get(index);
         App.logError("PlayerActivity", "Playback error code=" + error.getErrorCodeName()
                 + " ch=" + c.name + " url=" + NetworkConfig.sanitizeUrl(SourceResolver.activeUrl(c, useFallback)), error);
+        if (r.authError && !refreshing && refreshCount < 2) {
+            refreshChannelAndRetry(c);
+            return;
+        }
         if (!useFallback && c.fallbackUrl != null && !c.fallbackUrl.isEmpty() && (r.tryFallback || r.retryable)) {
             useFallback = true;
             playCurrent(true);
             return;
         }
         int maxRetries = isLive ? LIVE_MAX_RETRIES : MAX_RETRIES;
-        boolean canRetry = r.retryable || (isLive && !r.message.startsWith("Authentication"));
+        boolean canRetry = r.retryable || (isLive && !r.authError);
         if (canRetry && retryCount < maxRetries) {
             retryCount++;
             long delay = r.retryDelayMs > 0
@@ -173,7 +193,45 @@ public class PlayerActivity extends AppCompatActivity {
             handler.postDelayed(retryTask, delay);
             return;
         }
-        Toast.makeText(this, r.message, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, r.message + " Play chaple abar chesta korbe.", Toast.LENGTH_LONG).show();
+    }
+
+    // Expiring stream tokens (e.g. Toffee) return 403 after a while. Re-fetch the active
+    // playlist, swap in the fresh URL for this channel and retry automatically.
+    private void refreshChannelAndRetry(final Channel stale) {
+        refreshing = true;
+        refreshCount++;
+        Toast.makeText(this, "Stream link expire hoyeche — playlist refresh korchi...", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            public void run() {
+                List<Channel> fresh = null;
+                try {
+                    Playlist pl = PlaylistStore.getActive(PlayerActivity.this);
+                    fresh = PlaylistFetcher.fetch(PlayerActivity.this, pl);
+                } catch (Throwable t) {
+                    App.logError("PlayerActivity", "Playlist refresh failed", t);
+                }
+                final Channel match = PlaylistFetcher.findFresh(fresh, stale);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        refreshing = false;
+                        if (isFinishing() || player == null) return;
+                        if (match != null && match.url != null && !match.url.equals(stale.url)) {
+                            stale.url = match.url;
+                            stale.fallbackUrl = match.fallbackUrl;
+                            stale.userAgent = match.userAgent;
+                            stale.referer = match.referer;
+                            stale.cookie = match.cookie;
+                            useFallback = false;
+                            Toast.makeText(PlayerActivity.this, "Fresh link pawa geche — abar try korchi", Toast.LENGTH_SHORT).show();
+                            playCurrent(true);
+                        } else {
+                            Toast.makeText(PlayerActivity.this, "Fresh link pawa jayni. Reload korle update hobe, ba Play chapun.", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private void switchChannel(int delta) {
@@ -190,20 +248,25 @@ public class PlayerActivity extends AppCompatActivity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP:
-            case KeyEvent.KEYCODE_CHANNEL_UP:
-            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                if (controllerShown()) return super.onKeyDown(keyCode, event);
                 switchChannel(-1);
                 return true;
+            case KeyEvent.KEYCODE_CHANNEL_UP:
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                switchChannel(1);
+                return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (controllerShown()) return super.onKeyDown(keyCode, event);
+                switchChannel(1);
+                return true;
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
-                switchChannel(1);
+                switchChannel(-1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
-                controllerVisible = !controllerVisible;
-                if (controllerVisible) playerView.showController();
-                else playerView.hideController();
+                if (controllerShown()) playerView.hideController();
+                else playerView.showController();
                 return true;
             case KeyEvent.KEYCODE_MENU:
                 showPlayerMenu();
@@ -215,6 +278,10 @@ public class PlayerActivity extends AppCompatActivity {
             case KeyEvent.KEYCODE_MEDIA_PLAY:
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 if (player != null) {
+                    if (player.getPlayerError() != null) {
+                        playCurrent(false);
+                        return true;
+                    }
                     if (player.isPlaying()) player.pause();
                     else player.play();
                 }
@@ -223,14 +290,20 @@ public class PlayerActivity extends AppCompatActivity {
         return super.onKeyDown(keyCode, event);
     }
 
+    private boolean controllerShown() {
+        return playerView != null && playerView.isControllerFullyVisible();
+    }
+
     @Override
-    protected void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        if (Build.VERSION.SDK_INT >= 26 && player != null && player.isPlaying() && !isInPip()) {
-            PictureInPictureParams params = new PictureInPictureParams.Builder()
-                    .setAspectRatio(new Rational(16, 9))
-                    .build();
-            enterPictureInPictureMode(params);
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            if (playerView != null) playerView.hideController();
+            if (titleOverlay != null) titleOverlay.setVisibility(View.GONE);
+        } else if (titleOverlay != null) {
+            titleOverlay.setVisibility(View.VISIBLE);
+            handler.removeCallbacks(hideTitle);
+            handler.postDelayed(hideTitle, 5000L);
         }
     }
 
@@ -260,6 +333,7 @@ public class PlayerActivity extends AppCompatActivity {
         super.onDestroy();
         handler.removeCallbacks(retryTask);
         handler.removeCallbacks(resetRetries);
+        handler.removeCallbacks(hideTitle);
         if (player != null) {
             player.removeListener(playerListener);
             playerView.setPlayer(null);
@@ -277,7 +351,8 @@ public class PlayerActivity extends AppCompatActivity {
                 "Video quality",
                 "Playback speed",
                 "Aspect ratio: " + aspectName(),
-                "Diagnostics"
+                "Diagnostics",
+                "Retry stream"
         };
         new AlertDialog.Builder(this)
                 .setTitle("Player")
@@ -301,6 +376,9 @@ public class PlayerActivity extends AppCompatActivity {
                                 break;
                             case 5:
                                 showDiagnostics();
+                                break;
+                            case 6:
+                                playCurrent(false);
                                 break;
                         }
                     }

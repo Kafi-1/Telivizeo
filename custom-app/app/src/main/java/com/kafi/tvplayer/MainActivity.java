@@ -53,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
     private String query = "";
     private Playlist active;
     private String loadedSig = "";
+    private boolean refreshedOnResume = false;
 
     private DrawerLayout drawer;
     private View catRail;
@@ -116,6 +117,22 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnMenu).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 drawer.openDrawer(Gravity.START);
+            }
+        });
+        drawer.addDrawerListener(new DrawerLayout.DrawerListener() {
+            public void onDrawerSlide(View drawerView, float slideOffset) {
+            }
+
+            public void onDrawerOpened(View drawerView) {
+                if (menuTv != null) menuTv.requestFocus();
+            }
+
+            public void onDrawerClosed(View drawerView) {
+                View menuBtn = findViewById(R.id.btnMenu);
+                if (menuBtn != null) menuBtn.requestFocus();
+            }
+
+            public void onDrawerStateChanged(int newState) {
             }
         });
         findViewById(R.id.btnReload).setOnClickListener(new View.OnClickListener() {
@@ -192,7 +209,9 @@ public class MainActivity extends AppCompatActivity {
         } else {
             applyFilter();
             scheduleAutoUpdate();
+            if (refreshedOnResume) loadActive(false, true);
         }
+        refreshedOnResume = true;
     }
 
     @Override
@@ -239,13 +258,6 @@ public class MainActivity extends AppCompatActivity {
 
     private String timeNow() {
         return new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
-    }
-
-    private String normalizeHost(String h) {
-        h = h.trim();
-        if (!h.startsWith("http://") && !h.startsWith("https://")) h = "http://" + h;
-        while (h.endsWith("/")) h = h.substring(0, h.length() - 1);
-        return h;
     }
 
     private void scheduleAutoUpdate() {
@@ -307,84 +319,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private List<Channel> fetchChannels(Playlist pl) throws Exception {
-        if ("xtream".equals(pl.type)) return fetchXtream(pl);
-        return M3UParser.parse(readPlaylistSource(pl.url.trim()));
+        return PlaylistFetcher.fetch(this, pl);
     }
 
-    private static String readPlaylistSource(String src) throws Exception {
-        String path = src;
-        if (path.startsWith("file://")) path = path.substring("file://".length());
-        if (path.startsWith("/")) {
-            File f = new File(path);
-            if (!f.exists()) throw new Exception("Playlist file not found: " + path);
-            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            try {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line).append('\n');
-            } finally {
-                r.close();
-            }
-            return sb.toString();
-        }
-        return Http.get(src);
+    private boolean isFavorite(Channel c) {
+        return favorites.contains(c.stableKey()) || favorites.contains(c.url);
     }
 
-    private List<Channel> fetchXtream(Playlist pl) throws Exception {
-        String base = normalizeHost(pl.host);
-        String encU = URLEncoder.encode(pl.user, "UTF-8");
-        String encP = URLEncoder.encode(pl.pass, "UTF-8");
-        String api = base + "/player_api.php?username=" + encU + "&password=" + encP;
-        String resp = Http.get(api);
-        JSONObject root = new JSONObject(resp);
-        JSONObject info = root.optJSONObject("user_info");
-        if (info != null && info.has("auth") && info.optInt("auth", 0) != 1) {
-            throw new Exception("Login failed - check username/password");
+    private Channel freshHistoryEntry(Channel h) {
+        String key = h.stableKey();
+        for (Channel c : allChannels) {
+            if (c.stableKey().equals(key)) return c;
         }
-        Map<String, String> catMap = new LinkedHashMap<>();
-        JSONArray catsArr = new JSONArray(Http.get(api + "&action=get_live_categories"));
-        for (int i = 0; i < catsArr.length(); i++) {
-            JSONObject o = catsArr.getJSONObject(i);
-            catMap.put(o.optString("category_id"), o.optString("category_name"));
-        }
-        JSONArray streams = new JSONArray(Http.get(api + "&action=get_live_streams"));
-        List<Channel> list = new ArrayList<>();
-        for (int i = 0; i < streams.length(); i++) {
-            JSONObject o = streams.getJSONObject(i);
-            String id = o.optString("stream_id");
-            String name = o.optString("name");
-            String logo = o.optString("stream_icon");
-            String cid = o.optString("category_id");
-            String group = catMap.containsKey(cid) ? catMap.get(cid) : "";
-            String url = base + "/live/" + encU + "/" + encP + "/" + id + ".m3u8";
-            String fb = base + "/live/" + encU + "/" + encP + "/" + id + ".ts";
-            list.add(new Channel(name, logo, group, url, fb));
-        }
-        // VOD (best effort - never breaks live TV if provider does not offer it)
-        try {
-            Map<String, String> vodCats = new LinkedHashMap<>();
-            JSONArray vc = new JSONArray(Http.get(api + "&action=get_vod_categories"));
-            for (int i = 0; i < vc.length(); i++) {
-                JSONObject o = vc.getJSONObject(i);
-                vodCats.put(o.optString("category_id"), o.optString("category_name"));
-            }
-            JSONArray vodStreams = new JSONArray(Http.get(api + "&action=get_vod_streams"));
-            for (int i = 0; i < vodStreams.length(); i++) {
-                JSONObject o = vodStreams.getJSONObject(i);
-                String id = o.optString("stream_id");
-                String name = o.optString("name");
-                String logo = o.optString("stream_icon");
-                String cid = o.optString("category_id");
-                String ext = o.optString("container_extension", "mp4");
-                if (ext == null || ext.isEmpty()) ext = "mp4";
-                String group = vodCats.containsKey(cid) ? vodCats.get(cid) : "VOD";
-                String vurl = base + "/movie/" + encU + "/" + encP + "/" + id + "." + ext;
-                list.add(new Channel(name, logo, group, vurl, null));
-            }
-        } catch (Throwable ignored) {
-            // VOD is optional
-        }
-        return list;
+        return h;
     }
 
     private void rebuildCats() {
@@ -408,10 +355,10 @@ public class MainActivity extends AppCompatActivity {
         shown.clear();
         if ("fav".equals(section)) {
             for (Channel c : allChannels) {
-                if (favorites.contains(c.url)) shown.add(c);
+                if (isFavorite(c)) shown.add(c);
             }
         } else if ("hist".equals(section)) {
-            shown.addAll(history);
+            for (Channel h : history) shown.add(freshHistoryEntry(h));
         } else {
             for (Channel c : allChannels) {
                 if (!selectedCat.isEmpty() && !selectedCat.equals(c.group)) continue;
@@ -439,11 +386,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void toggleFavorite(Channel c, int pos) {
-        if (favorites.contains(c.url)) favorites.remove(c.url);
-        else favorites.add(c.url);
+        boolean nowFav;
+        if (isFavorite(c)) {
+            favorites.remove(c.stableKey());
+            favorites.remove(c.url);
+            nowFav = false;
+        } else {
+            favorites.add(c.stableKey());
+            nowFav = true;
+        }
         PlaylistStore.saveFavorites(this, favorites);
         if ("fav".equals(section)) applyFilter();
         else chAdapter.notifyItemChanged(pos);
+        setStatus(nowFav ? "Added to Favorites: " + c.name : "Removed from Favorites: " + c.name);
     }
 
     private class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
@@ -517,7 +472,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 h.group.setVisibility(View.GONE);
             }
-            boolean fav = favorites.contains(c.url);
+            boolean fav = isFavorite(c);
             h.star.setText("★");
             h.star.setTextColor(ContextCompat.getColor(MainActivity.this,
                     fav ? R.color.accent : R.color.subtext));
@@ -538,6 +493,12 @@ public class MainActivity extends AppCompatActivity {
             h.itemView.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     openPlayer(pos);
+                }
+            });
+            h.itemView.setOnLongClickListener(new View.OnLongClickListener() {
+                public boolean onLongClick(View v) {
+                    toggleFavorite(c, pos);
+                    return true;
                 }
             });
         }

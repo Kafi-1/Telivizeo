@@ -15,12 +15,18 @@ public final class PlaybackErrorHandler {
         public final boolean retryable;
         public final boolean tryFallback;
         public final long retryDelayMs;
+        public final boolean authError;
 
         Result(String message, boolean retryable, boolean tryFallback, long retryDelayMs) {
+            this(message, retryable, tryFallback, retryDelayMs, false);
+        }
+
+        Result(String message, boolean retryable, boolean tryFallback, long retryDelayMs, boolean authError) {
             this.message = message;
             this.retryable = retryable;
             this.tryFallback = tryFallback;
             this.retryDelayMs = retryDelayMs;
+            this.authError = authError;
         }
     }
 
@@ -32,7 +38,7 @@ public final class PlaybackErrorHandler {
         int code = error != null ? error.errorCode : 0;
 
         if (http == 401 || http == 403) {
-            return new Result("Authentication/permission error (HTTP " + http + "). Check playlist URL or account.", false, false, 0);
+            return new Result("Authentication/permission error (HTTP " + http + "). Playlist token expired or access denied.", false, false, 0, true);
         }
         if (http == 404) {
             return new Result("Stream not found (HTTP 404). Source may be offline.", false, true, 0);

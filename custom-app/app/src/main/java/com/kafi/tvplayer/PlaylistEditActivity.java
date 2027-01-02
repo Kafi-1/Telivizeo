@@ -112,7 +112,15 @@ public class PlaylistEditActivity extends AppCompatActivity {
         if (interval < 1) interval = 5;
 
         List<Playlist> list = PlaylistStore.getPlaylists(this);
-        Playlist pl = existing;
+        Playlist pl = null;
+        if (editId != 0) {
+            for (Playlist x : list) {
+                if (x.id == editId) {
+                    pl = x;
+                    break;
+                }
+            }
+        }
         boolean isNew = false;
         if (pl == null) {
             pl = new Playlist();
